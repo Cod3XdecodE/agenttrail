@@ -1,12 +1,14 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { existsSync, promises as fs } from 'node:fs';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import type { Store } from './services/store.js';
 import { buildDemoFiles } from './services/demo.js';
 import { previewRedactions, sessionBundle, statsCsv, toHtml, toMarkdown } from './services/export.js';
-import { claudeSubagentFiles, discoverAll, localSources, PathError, readSessionFile, resolveLocalImport, safeResolve } from './services/discovery.js';
-import type { DiscoveryResult, HealthInfo, ImportRecord } from '../shared/types.js';
+import { discoverAll, localSources } from './services/discovery.js';
+import { importLocalSession } from './services/local-import.js';
+import { FolderWatcher } from './services/watcher.js';
+import type { DiscoveryResult, HealthInfo } from '../shared/types.js';
 
 export const APP_VERSION = '0.1.0';
 
@@ -27,6 +29,7 @@ const settingsSchema = z
     claudeProjectsDir: z.string().max(1024).optional(),
     codexSessionsDir: z.string().max(1024).optional(),
     maxImportMb: z.number().int().min(1).max(500).optional(),
+    watchEnabled: z.boolean().optional(),
   })
   .strict();
 const fileNameSchema = z
@@ -65,7 +68,8 @@ function attachment(res: Response, fileName: string, type: string) {
 
 const qs = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 200) : undefined);
 
-export function createApp(store: Store, options: { clientDir?: string } = {}) {
+export function createApp(store: Store, options: { clientDir?: string; watcher?: FolderWatcher } = {}) {
+  const watcher = options.watcher ?? new FolderWatcher(store);
   const app = express();
   app.disable('x-powered-by');
   app.set('query parser', 'simple');
@@ -110,6 +114,7 @@ export function createApp(store: Store, options: { clientDir?: string } = {}) {
       localSourceAvailable: claude.available,
       localSourcePath: claude.directory,
       localSources: sources,
+      watch: watcher.status(),
     };
     res.json(info);
   });
@@ -209,39 +214,8 @@ export function createApp(store: Store, options: { clientDir?: string } = {}) {
   api.post('/discover/import', async (req, res) => {
     const { paths } = z.object({ paths: z.array(z.string().max(4096)).min(1).max(200) }).parse(req.body);
     const settings = store.getSettings();
-    const maxBytes = settings.maxImportMb * 1048576;
     const results = [];
-    for (const p of paths) {
-      try {
-        const { agent, real } = await resolveLocalImport(settings, p, maxBytes);
-        const text = await readSessionFile(real, maxBytes);
-        if (text.includes('\0')) throw new PathError('Fichier binaire refusé : un fichier texte JSONL est attendu.');
-        const record: ImportRecord = store.importText({ fileName: path.basename(real).replace(/\.zst$/, ''), text, source: 'local' });
-        // Claude Code : les transcriptions de sous-agents sont importées avec leur session.
-        if (agent === 'claude-code' && record.status !== 'failed') {
-          const root = path.dirname(path.dirname(real));
-          let subagents = 0;
-          for (const sub of await claudeSubagentFiles(real)) {
-            try {
-              const subReal = await safeResolve(root, sub, maxBytes);
-              const r = store.importText({ fileName: path.basename(subReal), text: await fs.readFile(subReal, 'utf8'), source: 'local' });
-              if (r.status === 'failed') continue;
-              subagents++;
-              record.eventsCount += r.eventsCount;
-              record.newEventsCount += r.newEventsCount;
-              if (record.status === 'duplicate' && r.newEventsCount > 0) record.status = 'success';
-            } catch (err) {
-              if (!(err instanceof PathError)) throw err;
-            }
-          }
-          if (subagents) record.subagents = subagents;
-        }
-        results.push(record);
-      } catch (err) {
-        if (!(err instanceof PathError)) throw err;
-        results.push({ fileName: path.basename(p), status: 'failed', error: err.message });
-      }
-    }
+    for (const p of paths) results.push(await importLocalSession(store, settings, p));
     res.json(results);
   });
 
@@ -255,7 +229,11 @@ export function createApp(store: Store, options: { clientDir?: string } = {}) {
 
   // ── Paramètres & données
   api.get('/settings', (_req, res) => res.json(store.getSettings()));
-  api.put('/settings', (req, res) => res.json(store.saveSettings(settingsSchema.parse(req.body))));
+  api.put('/settings', (req, res) => {
+    const saved = store.saveSettings(settingsSchema.parse(req.body));
+    void watcher.tick(); // prise en compte immédiate (activation, nouveaux dossiers)
+    res.json(saved);
+  });
   api.delete('/data', (_req, res) => {
     store.deleteAll();
     res.json({ ok: true });

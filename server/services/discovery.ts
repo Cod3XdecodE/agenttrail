@@ -52,11 +52,16 @@ function allowedRoots(settings: AppSettings): { agent: LocalAgent; root: string 
   ];
 }
 
-export async function discoverAll(settings: AppSettings, importedIds: Set<string>): Promise<DiscoveredFile[]> {
+/**
+ * `readContent: false` (surveillance) : liste et métadonnées seulement, sans lire le début
+ * des fichiers Codex pour en extraire le projet — un passage reste léger même avec des
+ * milliers de sessions.
+ */
+export async function discoverAll(settings: AppSettings, importedIds: Set<string>, opts: { readContent?: boolean } = {}): Promise<DiscoveredFile[]> {
   const codex = resolveCodexSessionsDir(settings);
   const files = [
     ...(await discoverSessions(resolveProjectsDir(settings), importedIds)),
-    ...(await discoverCodexSessions([codex, codexArchivedDir(codex)], importedIds)),
+    ...(await discoverCodexSessions([codex, codexArchivedDir(codex)], importedIds, opts.readContent ?? true)),
   ];
   return files.sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
 }
@@ -169,7 +174,7 @@ async function readCodexCwd(file: string): Promise<string | null> {
  * Parcourt les dossiers Codex (`sessions/AAAA/MM/JJ/` et `archived_sessions/`).
  * Les liens symboliques ne sont jamais suivis et la profondeur est limitée.
  */
-export async function discoverCodexSessions(dirs: string[], importedIds: Set<string>): Promise<DiscoveredFile[]> {
+export async function discoverCodexSessions(dirs: string[], importedIds: Set<string>, readContent = true): Promise<DiscoveredFile[]> {
   const out: DiscoveredFile[] = [];
   const walk = async (dir: string, depth: number) => {
     let entries;
@@ -189,7 +194,7 @@ export async function discoverCodexSessions(dirs: string[], importedIds: Set<str
         const st = await fs.stat(full);
         const compressed = entry.name.endsWith('.zst');
         const threadId = codexThreadIdFromFileName(entry.name);
-        const cwd = compressed ? null : await readCodexCwd(full);
+        const cwd = compressed || !readContent ? null : await readCodexCwd(full);
         out.push({
           path: full,
           agent: 'codex',

@@ -133,7 +133,7 @@ class AgentTrailTest(unittest.TestCase):
             raise unittest.SkipTest("Serveur non compilé : lancez d'abord « npm run build ».")
         cls.tmp = tempfile.TemporaryDirectory(prefix="agenttrail-py-")
         port = free_port()
-        env = {**os.environ, "AGENTTRAIL_PORT": str(port), "AGENTTRAIL_DB": os.path.join(cls.tmp.name, "test.sqlite")}
+        env = {**os.environ, "AGENTTRAIL_PORT": str(port), "AGENTTRAIL_DB": os.path.join(cls.tmp.name, "test.sqlite"), "AGENTTRAIL_WATCH_INTERVAL_MS": "300"}
         cls.proc = subprocess.Popen(["node", str(SERVER)], cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         cls.api = Api(port)
         for _ in range(100):
@@ -154,7 +154,7 @@ class AgentTrailTest(unittest.TestCase):
 
     def setUp(self):
         # Dossier Codex isolé : les vraies sessions Codex de la machine ne faussent pas les tests.
-        self.api.json("PUT", "/api/settings", {"claudeProjectsDir": "", "codexSessionsDir": os.path.join(self.tmp.name, "codex-vide", "sessions"), "maxImportMb": 50})
+        self.api.json("PUT", "/api/settings", {"claudeProjectsDir": "", "codexSessionsDir": os.path.join(self.tmp.name, "codex-vide", "sessions"), "maxImportMb": 50, "watchEnabled": False})
         self.api.json("DELETE", "/api/data")
 
     # ── Démarrage, sécurité
@@ -488,6 +488,44 @@ class AgentTrailTest(unittest.TestCase):
             self.assertEqual(self.api.get("/api/stats/overview")["sessions"], 0)
             _, ok = self.api.json("POST", "/api/discover/import", {"paths": [str(projects / "s.jsonl")]})
             self.assertEqual(ok[0]["status"], "partial")
+
+    def test_43_folder_watch_auto_import(self):
+        """Surveillance : vrai serveur, vrai fichier écrit puis complété dans le dossier surveillé."""
+        import time
+
+        def wait_for(cond, timeout=10.0):
+            end = time.monotonic() + timeout
+            while time.monotonic() < end:
+                if cond():
+                    return True
+                time.sleep(0.1)
+            return False
+
+        lines = [l for l in FIXTURE.read_text().splitlines() if l.strip()]
+        with tempfile.TemporaryDirectory() as d:
+            projects = Path(d) / "projects" / "-home-dev-projet"
+            projects.mkdir(parents=True)
+            self.api.json("PUT", "/api/settings", {"claudeProjectsDir": str(Path(d) / "projects"), "watchEnabled": True})
+            self.assertTrue(wait_for(lambda: self.api.get("/api/health")["watch"]["lastCheckAt"] is not None))
+            before = self.api.get("/api/health")["watch"]["importedFiles"]
+            f = projects / "sess-0001.jsonl"
+            f.write_text("\n".join(lines[:8]) + "\n")  # une session démarre…
+            self.assertTrue(wait_for(lambda: self.api.get("/api/sessions") != []), "session non importée automatiquement")
+            partial = self.api.get("/api/sessions")[0]["eventsCount"]
+            time.sleep(0.05)
+            f.write_text("\n".join(lines) + "\n")  # …et continue
+            os.utime(f, (time.time() + 5, time.time() + 5))
+            self.assertTrue(wait_for(lambda: self.api.get("/api/sessions")[0]["eventsCount"] > partial))
+            # Recomptage indépendant : l'import automatique final égale un import manuel du fichier complet.
+            auto = self.api.get("/api/sessions")[0]
+            self.api.json("PUT", "/api/settings", {"watchEnabled": False})
+            self.api.json("DELETE", "/api/data")
+            self.api.upload(FIXTURE.read_text())
+            manual = self.api.get("/api/sessions")[0]
+            for k in ("eventsCount", "commandsCount", "filesCount", "errorsCount"):
+                self.assertEqual(auto[k], manual[k], k)
+            self.assertGreater(self.api.get("/api/health")["watch"]["importedFiles"], before)
+            self.assertIsNone(self.api.get("/api/health")["watch"]["lastError"])
 
     def test_42_codex_local_discovery(self):
         """Arborescence Codex (sessions/AAAA/MM/JJ et archived_sessions), liens et chemins hors dossier."""

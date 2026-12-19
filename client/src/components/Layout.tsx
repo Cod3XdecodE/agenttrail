@@ -1,8 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Activity, BarChart3, FileCode2, History, LayoutDashboard, Mail, Menu, Settings, TerminalSquare, Upload, X, Layers } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { HealthInfo } from '../../../shared/types';
-import { useApi } from '../hooks/useApi';
+import { useApi, useDataVersion } from '../hooks/useApi';
 import { Link, useRouter } from '../lib/router';
 import { GlobalSearch } from './GlobalSearch';
 
@@ -66,8 +66,25 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 function DataStatus() {
-  const { data, error } = useApi<HealthInfo>('/health');
+  const { data, error, reload } = useApi<HealthInfo>('/health');
+  const { bump } = useDataVersion();
   const ok = data?.ok && !error;
+  const watch = data?.watch;
+
+  // Surveillance active : on interroge le serveur au rythme de ses vérifications et on
+  // rafraîchit toutes les vues dès qu'un fichier a été importé automatiquement.
+  useEffect(() => {
+    if (!watch?.enabled) return;
+    const id = window.setInterval(reload, Math.max(5, watch.intervalSeconds) * 1000);
+    return () => window.clearInterval(id);
+  }, [watch?.enabled, watch?.intervalSeconds, reload]);
+  const seen = useRef<number | null>(null);
+  useEffect(() => {
+    if (watch === undefined) return;
+    if (seen.current !== null && watch.importedFiles > seen.current) bump();
+    seen.current = watch.importedFiles;
+  }, [watch, bump]);
+
   return (
     <div className="rounded-xl border border-line bg-bg-2 p-3 text-xs">
       <div className="flex items-center gap-2">
@@ -85,6 +102,12 @@ function DataStatus() {
               {src.label} : {src.available ? 'détectées' : 'dossier introuvable'}
             </span>
           ))}
+          {watch?.enabled && (
+            <span className="mt-1 block" title={watch.lastError ?? undefined}>
+              Surveillance active{watch.importedFiles > 0 && ` · ${watch.importedFiles} import${watch.importedFiles > 1 ? 's' : ''} auto.`}
+              {watch.lastError && <span className="text-red"> · erreur</span>}
+            </span>
+          )}
         </p>
       )}
     </div>

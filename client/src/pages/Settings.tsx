@@ -34,7 +34,7 @@ export function SettingsPage() {
   const save = async () => {
     setMessage(null);
     try {
-      await apiSend('PUT', '/settings', { claudeProjectsDir: form.claudeProjectsDir.trim(), codexSessionsDir: form.codexSessionsDir.trim(), maxImportMb: Number(form.maxImportMb) });
+      await apiSend('PUT', '/settings', { claudeProjectsDir: form.claudeProjectsDir.trim(), codexSessionsDir: form.codexSessionsDir.trim(), maxImportMb: Number(form.maxImportMb), watchEnabled: form.watchEnabled });
       setMessage({ ok: true, text: 'Paramètres enregistrés.' });
       bump();
     } catch (e) {
@@ -78,6 +78,17 @@ export function SettingsPage() {
             <label className="block">
               <span className="text-sm">Taille maximale d’un fichier importé (Mo)</span>
               <input type="number" min={1} max={500} className="input mt-1.5 w-32" value={form.maxImportMb} onChange={(e) => setForm({ ...form, maxImportMb: Number(e.target.value) })} />
+            </label>
+            <label className="flex items-start gap-2.5">
+              <input type="checkbox" className="mt-0.5 size-4 accent-[#FF7138]" checked={form.watchEnabled} onChange={(e) => setForm({ ...form, watchEnabled: e.target.checked })} />
+              <span>
+                <span className="text-sm">Surveiller les dossiers et importer automatiquement</span>
+                <span className="mt-1 block text-xs text-muted">
+                  Toutes les {health.data?.watch?.intervalSeconds ?? 10} s, les sessions nouvelles ou modifiées dans ces dossiers sont importées (sous-agents compris), y compris pendant qu’un agent travaille. Les sessions déjà présentes à l’activation s’importent depuis l’onglet « Sessions locales ».
+                  {health.data?.watch?.enabled && health.data.watch.lastCheckAt && ` Dernière vérification : ${fmtDate(health.data.watch.lastCheckAt)}.`}
+                  {health.data?.watch?.lastError && <span className="block text-red">Dernière erreur : {health.data.watch.lastError}</span>}
+                </span>
+              </span>
             </label>
             <div className="flex items-center gap-3">
               <button type="submit" className="btn-primary">
