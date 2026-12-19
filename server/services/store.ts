@@ -41,6 +41,17 @@ function likePattern(q: string): string {
   return `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 }
 
+/**
+ * Requête FTS5 (tokeniseur trigram) cherchant le texte tel quel, comme fragment.
+ * Le trigram exige au moins 3 caractères : en dessous, `null` et l'appelant utilise LIKE.
+ * Le texte est passé comme une phrase entre guillemets : aucun opérateur FTS5 n'est interprété.
+ */
+export function ftsPhrase(q: string, column?: string): string | null {
+  if ([...q].length < 3) return null;
+  const phrase = `"${q.replace(/"/g, '""')}"`;
+  return column ? `${column} : ${phrase}` : phrase;
+}
+
 export function periodCutoff(period: Period, now = new Date()): string | null {
   const hours = { '24h': 24, '7d': 24 * 7, '30d': 24 * 30, all: null }[period];
   return hours === null ? null : new Date(now.getTime() - hours * 3600_000).toISOString();
@@ -464,8 +475,14 @@ export class Store {
     const where: string[] = [];
     const params: unknown[] = [];
     if (opts.q) {
-      where.push("f.path like ? escape '\\'");
-      params.push(likePattern(opts.q));
+      const m = ftsPhrase(opts.q);
+      if (m) {
+        where.push('f.rowid in (select rowid from files_fts where files_fts match ?)');
+        params.push(m);
+      } else {
+        where.push("f.path like ? escape '\\'");
+        params.push(likePattern(opts.q));
+      }
     }
     if (opts.sessionId) {
       where.push('f.session_id = ?');
@@ -550,9 +567,15 @@ export class Store {
     const where: string[] = [];
     const params: unknown[] = [];
     if (opts.q) {
-      where.push("(c.command like ? escape '\\' or c.description like ? escape '\\')");
-      const p = likePattern(opts.q);
-      params.push(p, p);
+      const m = ftsPhrase(opts.q);
+      if (m) {
+        where.push('c.rowid in (select rowid from commands_fts where commands_fts match ?)');
+        params.push(m);
+      } else {
+        where.push("(c.command like ? escape '\\' or c.description like ? escape '\\')");
+        const p = likePattern(opts.q);
+        params.push(p, p);
+      }
     }
     if (opts.sessionId) {
       where.push('c.session_id = ?');
@@ -752,6 +775,10 @@ export class Store {
 
   search(q: string, limit = 8): SearchResults {
     const p = likePattern(q);
+    // Index FTS5 trigram dès 3 caractères ; LIKE en dessous (le trigram ne peut rien indexer).
+    const any = ftsPhrase(q);
+    const inSummary = ftsPhrase(q, 'summary');
+    const inCommand = ftsPhrase(q, 'command');
     const sessions = (
       this.raw
         .prepare(
@@ -766,35 +793,44 @@ export class Store {
       this.raw
         .prepare(
           `select id, session_id, summary, category from events
-           where category in ('user_message','assistant_message') and (summary like @p escape '\\' or details_json like @p escape '\\')
+           where category in ('user_message','assistant_message') and ${
+             any ? 'rowid in (select rowid from events_fts where events_fts match @any)' : "(summary like @p escape '\\' or details_json like @p escape '\\')"
+           }
            order by timestamp desc limit @limit`,
         )
-        .all({ p, limit }) as Row[]
+        .all({ p, any, limit }) as Row[]
     ).map((r) => ({ eventId: String(r.id), sessionId: String(r.session_id), summary: String(r.summary), category: r.category as EventCategory }));
 
     const commands = (
       this.raw
-        .prepare(`select event_id, session_id, command from commands where command like @p escape '\\' order by timestamp desc limit @limit`)
-        .all({ p, limit }) as Row[]
+        .prepare(
+          `select event_id, session_id, command from commands
+           where ${inCommand ? 'rowid in (select rowid from commands_fts where commands_fts match @inCommand)' : "command like @p escape '\\'"}
+           order by timestamp desc limit @limit`,
+        )
+        .all({ p, inCommand, limit }) as Row[]
     ).map((r) => ({ eventId: String(r.event_id), sessionId: String(r.session_id), command: String(r.command) }));
 
     const files = (
       this.raw
         .prepare(
-          `select event_id, session_id, path, operation from file_activities where path like @p escape '\\'
+          `select event_id, session_id, path, operation from file_activities
+           where ${any ? 'rowid in (select rowid from files_fts where files_fts match @any)' : "path like @p escape '\\'"}
            group by path order by max(timestamp) desc limit @limit`,
         )
-        .all({ p, limit }) as Row[]
+        .all({ p, any, limit }) as Row[]
     ).map((r) => ({ eventId: String(r.event_id), sessionId: String(r.session_id), path: String(r.path), operation: r.operation as FileOperation }));
 
     const events = (
       this.raw
         .prepare(
           `select id, session_id, summary, category from events
-           where category not in ('user_message','assistant_message') and summary like @p escape '\\'
+           where category not in ('user_message','assistant_message') and ${
+             inSummary ? 'rowid in (select rowid from events_fts where events_fts match @inSummary)' : "summary like @p escape '\\'"
+           }
            order by timestamp desc limit @limit`,
         )
-        .all({ p, limit }) as Row[]
+        .all({ p, inSummary, limit }) as Row[]
     ).map((r) => ({ eventId: String(r.id), sessionId: String(r.session_id), summary: String(r.summary), category: r.category as EventCategory }));
 
     return { query: q, sessions, messages, commands, files, events };
