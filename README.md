@@ -35,6 +35,7 @@ Tout fonctionne **sur votre machine**, sans compte, sans abonnement, sans API pa
 | **Activité des fichiers** | Fichiers créés, modifiés ou supprimés, avec les différences enregistrées par l'agent |
 | **Commandes** | Explorateur des commandes avec résultat, code de sortie, durée, copie et lien vers la session. Les commandes ne sont **jamais exécutées**. |
 | **Analyses** | Sessions les plus actives, fichiers les plus modifiés, commandes fréquentes, erreurs et activité quotidienne, sur 24 h, 7 j, 30 j ou toute la période |
+| **Comparer** | Deux sessions côte à côte, même d'agents différents : résumé avec écarts, répartition des événements, commandes et fichiers communs ou propres à chaque session (chemins rapprochés relativement au projet). Aucun score : seulement les données enregistrées |
 | **Recherche globale** | `Ctrl K` : sessions, messages, commandes, chemins et événements, classés par catégorie. Index plein texte SQLite FTS5 (trigrammes) : fragments de mots, casse et accents ignorés |
 | **Importation** | Glisser-déposer, sélection de fichiers ou détection des sessions locales, avec progression, doublons et avertissements |
 | **Exportation** | JSON, rapport HTML autonome (hors ligne), résumé Markdown, statistiques CSV, avec **masquage des secrets** vérifiable avant export |
@@ -217,7 +218,7 @@ Les contributions sont les bienvenues. Lisez [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Feuille de route
 
-Voir [ROADMAP.md](ROADMAP.md) : adaptateur Cursor, comparaison de sessions, etc.
+Voir [ROADMAP.md](ROADMAP.md) : adaptateur Cursor, etc.
 
 ## Auteur
 

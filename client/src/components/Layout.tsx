@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { Activity, BarChart3, FileCode2, History, LayoutDashboard, Mail, Menu, Settings, TerminalSquare, Upload, X, Layers } from 'lucide-react';
+import { Activity, BarChart3, FileCode2, GitCompareArrows, History, LayoutDashboard, Mail, Menu, Settings, TerminalSquare, Upload, X, Layers } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { HealthInfo } from '../../../shared/types';
 import { useApi, useDataVersion } from '../hooks/useApi';
@@ -13,6 +13,7 @@ export const NAV = [
   { to: '/fichiers', label: 'Activité des fichiers', icon: FileCode2 },
   { to: '/commandes', label: 'Commandes', icon: TerminalSquare },
   { to: '/analyses', label: 'Analyses', icon: BarChart3 },
+  { to: '/comparer', label: 'Comparer', icon: GitCompareArrows },
   { to: '/parametres', label: 'Paramètres', icon: Settings },
 ] as const;
 

@@ -28,7 +28,7 @@ test('parcours complet : état vide, import, chronologie, recherche, export', as
   // Sessions → chronologie
   await page.getByRole('link', { name: 'Sessions' }).click();
   await expect(page.getByRole('heading', { name: 'Sessions', exact: true })).toBeVisible();
-  await page.locator('article').getByRole('link', { name: /Fonction de tri/ }).click();
+  await page.locator('article').getByRole('link', { name: /^Fonction de tri/ }).click();
   await expect(page).toHaveURL(/chronologie\?session=/);
   await expect(page.getByText('24 événements affichés sur 24 au total')).toBeVisible();
 
@@ -77,6 +77,30 @@ test('pages fichiers, commandes, analyses et démonstration', async ({ page, req
 
   const health = await (await request.get('/api/health')).json();
   expect(health.sessions).toBe(1);
+});
+
+test('comparaison de deux sessions de deux agents', async ({ page, request, baseURL }) => {
+  const aider = (await import('node:fs')).readFileSync(path.resolve('tests/fixtures/aider-sample.chat.history.md'), 'utf8');
+  const res = await request.post('/api/import', { headers: { 'Content-Type': 'text/markdown', 'X-File-Name': '.aider.chat.history.md', Origin: baseURL! }, data: aider });
+  expect(res.ok()).toBe(true);
+
+  await page.goto('/sessions');
+  await page.getByRole('link', { name: 'Comparer Fonction de tri' }).click();
+  await expect(page).toHaveURL(/\/comparer\?a=claude-code/);
+  await page.getByLabel('Session B').selectOption('aider:aider-2026-03-01T10-00-00');
+  await expect(page.getByRole('columnheader', { name: 'Écart (B − A)' })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Agent Claude Code Aider/ })).toBeVisible();
+
+  // Fichier modifié seulement par Aider, chemin relatif.
+  await page.getByRole('radiogroup', { name: 'Fichiers à afficher' }).getByRole('radio', { name: 'Seulement B' }).click();
+  await expect(page.getByRole('cell', { name: 'src/tri.py', exact: true })).toBeVisible();
+
+  // Échange des côtés.
+  await page.getByRole('button', { name: 'Échanger A et B' }).click();
+  await expect(page).toHaveURL(/a=aider/);
+
+  await request.delete('/api/sessions/' + encodeURIComponent('aider:aider-2026-03-01T10-00-00'), { headers: { Origin: baseURL! } });
+  await request.delete('/api/sessions/' + encodeURIComponent('aider:aider-2026-03-01T11-30-00'), { headers: { Origin: baseURL! } });
 });
 
 test('navigation responsive sur mobile', async ({ page }) => {

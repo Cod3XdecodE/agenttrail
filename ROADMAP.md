@@ -18,7 +18,7 @@ Cette feuille de route est indicative. Les priorités évoluent selon les retour
 ## Plus tard
 
 - [ ] Adaptateur **Cursor** (format non documenté : à relever sur de vraies données).
-- [ ] **Comparaison** de deux sessions côte à côte.
+- [x] **Comparaison** de deux sessions côte à côte.
 - [ ] Liste virtualisée pour les chronologies de plusieurs dizaines de milliers d'événements.
 - [ ] Règles de masquage personnalisables (motifs propres à une entreprise).
 - [ ] Paquet npm exécutable (`npx agenttrail`) et application de bureau.

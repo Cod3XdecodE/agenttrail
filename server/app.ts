@@ -7,6 +7,7 @@ import { buildDemoFiles } from './services/demo.js';
 import { previewRedactions, sessionBundle, statsCsv, toHtml, toMarkdown } from './services/export.js';
 import { discoverAll, localSources } from './services/discovery.js';
 import { importLocalSession } from './services/local-import.js';
+import { compareSessions } from './services/compare.js';
 import { FolderWatcher } from './services/watcher.js';
 import type { DiscoveryResult, HealthInfo } from '../shared/types.js';
 
@@ -133,6 +134,12 @@ export function createApp(store: Store, options: { clientDir?: string; watcher?:
     const session = store.getSession(req.params.id);
     if (!session) throw new HttpError(404, 'Session introuvable.');
     res.json(session);
+  });
+  api.get('/compare', (req, res) => {
+    const { a, b } = z.object({ a: z.string().min(1).max(512), b: z.string().min(1).max(512) }).parse(req.query);
+    const result = compareSessions(store, a, b);
+    if (!result) throw new HttpError(404, 'Session introuvable.');
+    res.json(result);
   });
   api.delete('/sessions/:id', (req, res) => {
     if (!store.deleteSession(req.params.id)) throw new HttpError(404, 'Session introuvable.');
