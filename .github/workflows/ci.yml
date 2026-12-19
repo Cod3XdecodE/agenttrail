@@ -1,0 +1,54 @@
+name: Intégration continue
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Vérifications, tests et compilation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Installation des dépendances
+        run: npm ci
+
+      - name: Vérification TypeScript
+        run: npm run typecheck
+
+      - name: Tests unitaires (Vitest)
+        run: npm test
+
+      - name: Compilation (interface + serveur)
+        run: npm run build
+
+      - name: Validation de bout en bout (Python)
+        run: npm run test:python
+
+      - name: Installation de Chromium pour Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Tests navigateur (Playwright)
+        run: npm run test:e2e
+
+      - name: Rapport Playwright en cas d'échec
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-playwright
+          path: test-results/
+          retention-days: 7

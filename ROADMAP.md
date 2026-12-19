@@ -1,0 +1,26 @@
+# Feuille de route
+
+Cette feuille de route est indicative. Les priorités évoluent selon les retours de la communauté : ouvrez une discussion pour proposer une idée.
+
+## Prochaine version (0.2)
+
+- [ ] Adaptateur **Codex CLI** (format JSONL des sessions).
+- [ ] Recherche plein texte **SQLite FTS5**, plus rapide sur les gros historiques.
+- [ ] Rattachement automatique des transcriptions de **sous-agents** stockées dans des fichiers séparés.
+- [ ] Affichage des **jetons réellement consommés** (`usage`) quand l'historique les contient, sans estimation de coût.
+- [ ] Surveillance optionnelle du dossier local, pour importer automatiquement les nouvelles sessions.
+
+## Plus tard
+
+- [ ] Adaptateurs **Cursor** et **Aider**.
+- [ ] **Comparaison** de deux sessions côte à côte.
+- [ ] Liste virtualisée pour les chronologies de plusieurs dizaines de milliers d'événements.
+- [ ] Règles de masquage personnalisables (motifs propres à une entreprise).
+- [ ] Paquet npm exécutable (`npx agenttrail`) et application de bureau.
+- [ ] Thème clair (en plus du thème sombre).
+- [ ] Interface en anglais, en option.
+
+## Hors périmètre
+
+- Exécution ou rejeu des commandes importées.
+- Envoi de données vers un service distant.

@@ -1,0 +1,150 @@
+import { AnimatePresence, motion } from 'framer-motion';
+import { Activity, BarChart3, FileCode2, History, LayoutDashboard, Menu, Settings, TerminalSquare, Upload, X, Layers } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import type { HealthInfo } from '../../../shared/types';
+import { useApi } from '../hooks/useApi';
+import { Link, useRouter } from '../lib/router';
+import { GlobalSearch } from './GlobalSearch';
+
+export const NAV = [
+  { to: '/', label: "Vue d'ensemble", icon: LayoutDashboard },
+  { to: '/sessions', label: 'Sessions', icon: Layers },
+  { to: '/chronologie', label: 'Chronologie', icon: History },
+  { to: '/fichiers', label: 'Activité des fichiers', icon: FileCode2 },
+  { to: '/commandes', label: 'Commandes', icon: TerminalSquare },
+  { to: '/analyses', label: 'Analyses', icon: BarChart3 },
+  { to: '/parametres', label: 'Paramètres', icon: Settings },
+] as const;
+
+function Logo() {
+  return (
+    <div className="flex items-center gap-2.5 px-2">
+      <svg viewBox="0 0 32 32" className="size-8" aria-hidden>
+        <defs>
+          <linearGradient id="logo-g" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#FF3434" />
+            <stop offset="1" stopColor="#FF7138" />
+          </linearGradient>
+        </defs>
+        <rect width="32" height="32" rx="9" fill="#171717" stroke="#292929" />
+        <path d="M7 22c4 0 5-12 9-12s5 8 9 8" fill="none" stroke="url(#logo-g)" strokeWidth="2.6" strokeLinecap="round" />
+        <circle cx="7" cy="22" r="2.2" fill="#FF3434" />
+        <circle cx="25" cy="18" r="2.2" fill="#FF7138" />
+      </svg>
+      <div className="leading-tight">
+        <div className="text-[15px] font-semibold tracking-tight">AgentTrail</div>
+        <div className="text-[11px] text-muted">Analyse d’agents IA</div>
+      </div>
+    </div>
+  );
+}
+
+function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
+  const { path } = useRouter();
+  return (
+    <nav aria-label="Navigation principale" className="flex flex-col gap-0.5">
+      {NAV.map(({ to, label, icon: Icon }) => {
+        const active = to === '/' ? path === '/' : path.startsWith(to);
+        return (
+          <Link
+            key={to}
+            to={to}
+            onClick={onNavigate}
+            aria-current={active ? 'page' : undefined}
+            className={`group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${
+              active ? 'bg-card text-fg' : 'text-muted hover:bg-card/60 hover:text-fg'
+            }`}
+          >
+            {active && <motion.span layoutId="nav-indicator" className="absolute inset-y-1.5 left-0 w-[2px] rounded-full bg-gradient-to-b from-red to-orange" />}
+            <Icon className={`size-4 ${active ? 'text-orange' : ''}`} aria-hidden />
+            {label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+function DataStatus() {
+  const { data, error } = useApi<HealthInfo>('/health');
+  const ok = data?.ok && !error;
+  return (
+    <div className="rounded-xl border border-line bg-bg-2 p-3 text-xs">
+      <div className="flex items-center gap-2">
+        <span className={`relative flex size-2 ${ok ? '' : 'opacity-60'}`}>
+          {ok && <span className="absolute inline-flex size-full animate-ping rounded-full bg-orange/60" />}
+          <span className={`relative inline-flex size-2 rounded-full ${ok ? 'bg-orange' : 'bg-red'}`} />
+        </span>
+        <span className="font-medium">{error ? 'Serveur injoignable' : ok ? 'Données locales disponibles' : 'Connexion…'}</span>
+      </div>
+      {data && (
+        <p className="mt-1.5 text-muted">
+          {data.sessions} session{data.sessions > 1 ? 's' : ''} · base SQLite locale
+          <br />
+          Sessions Claude Code : {data.localSourceAvailable ? 'détectées' : 'dossier introuvable'}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function Layout({ children, onImport }: { children: ReactNode; onImport: () => void }) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const { path } = useRouter();
+  useEffect(() => setMobileOpen(false), [path]);
+
+  const sidebar = (
+    <div className="flex h-full flex-col gap-6 p-4">
+      <Logo />
+      <button className="btn-primary w-full" onClick={onImport}>
+        <Upload className="size-4" aria-hidden /> Importer des sessions
+      </button>
+      <NavLinks onNavigate={() => setMobileOpen(false)} />
+      <div className="mt-auto space-y-3">
+        <DataStatus />
+        <p className="flex items-center gap-1.5 px-1 text-[11px] text-muted">
+          <Activity className="size-3" aria-hidden /> 100 % local · aucune télémétrie
+        </p>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex min-h-full">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-line bg-bg-2/60 lg:block">{sidebar}</aside>
+
+      <AnimatePresence>
+        {mobileOpen && (
+          <>
+            <motion.div className="fixed inset-0 z-40 bg-black/60 lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMobileOpen(false)} />
+            <motion.aside
+              className="fixed inset-y-0 left-0 z-50 w-72 border-r border-line bg-bg-2 lg:hidden"
+              initial={{ x: -300 }}
+              animate={{ x: 0 }}
+              exit={{ x: -300 }}
+              transition={{ type: 'tween', duration: 0.2 }}
+            >
+              <button className="btn-ghost absolute right-3 top-4" onClick={() => setMobileOpen(false)} aria-label="Fermer le menu">
+                <X className="size-4" />
+              </button>
+              {sidebar}
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-bg/85 px-4 py-3 backdrop-blur lg:px-8">
+          <button className="btn-ghost lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Ouvrir le menu">
+            <Menu className="size-5" />
+          </button>
+          <GlobalSearch />
+          <button className="btn hidden sm:inline-flex lg:hidden" onClick={onImport}>
+            <Upload className="size-4" aria-hidden /> Importer
+          </button>
+        </header>
+        <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 lg:px-8 lg:py-8">{children}</main>
+      </div>
+    </div>
+  );
+}
