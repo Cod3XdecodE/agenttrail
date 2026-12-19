@@ -1,9 +1,10 @@
 import type { AgentAdapter, ParseResult } from './types.js';
 import { claudeCodeAdapter } from './claude-code.js';
 import { codexAdapter } from './codex.js';
+import { aiderAdapter } from './aider.js';
 
-/** Adaptateurs disponibles. Ajouter ici les futurs agents (Cursor, Aider…). */
-export const ADAPTERS: AgentAdapter[] = [claudeCodeAdapter, codexAdapter];
+/** Adaptateurs disponibles. Ajouter ici les futurs agents. */
+export const ADAPTERS: AgentAdapter[] = [claudeCodeAdapter, codexAdapter, aiderAdapter];
 
 export class ParseError extends Error {}
 
@@ -23,7 +24,7 @@ function sampleEntries(text: string, max = 50): unknown[] {
 
 export function detectAdapter(text: string): AgentAdapter | null {
   const sample = sampleEntries(text);
-  return ADAPTERS.find((a) => a.detect(sample)) ?? null;
+  return ADAPTERS.find((a) => a.detect(sample)) ?? ADAPTERS.find((a) => a.detectText?.(text)) ?? null;
 }
 
 export function parseHistory(text: string, adapterId?: string): ParseResult {
@@ -31,7 +32,7 @@ export function parseHistory(text: string, adapterId?: string): ParseResult {
   const adapter = adapterId ? ADAPTERS.find((a) => a.id === adapterId) : detectAdapter(text);
   if (!adapter) {
     throw new ParseError(
-      "Format non reconnu. AgentTrail prend actuellement en charge les fichiers JSONL de Claude Code (~/.claude/projects/<projet>/<session>.jsonl) et de Codex CLI (~/.codex/sessions/AAAA/MM/JJ/rollout-….jsonl). Les fichiers Codex compressés (.jsonl.zst) doivent d'abord être décompressés avec « zstd -d ».",
+      "Format non reconnu. AgentTrail prend actuellement en charge les fichiers JSONL de Claude Code (~/.claude/projects/<projet>/<session>.jsonl) de Codex CLI (~/.codex/sessions/AAAA/MM/JJ/rollout-….jsonl) et d'Aider (.aider.chat.history.md, à la racine du projet). Les fichiers Codex compressés (.jsonl.zst) doivent d'abord être décompressés avec « zstd -d ».",
     );
   }
   return adapter.parse(text);

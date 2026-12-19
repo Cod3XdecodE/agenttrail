@@ -23,7 +23,7 @@ AgentTrail transforme les historiques des agents de programmation IA en tableaux
 
 Tout fonctionne **sur votre machine**, sans compte, sans abonnement, sans API payante et sans télémétrie.
 
-> AgentTrail prend aujourd'hui en charge Claude Code et Codex CLI. Son architecture d'adaptateurs permet d'ajouter d'autres agents, comme Cursor ou Aider (voir la [feuille de route](ROADMAP.md)).
+> AgentTrail prend aujourd'hui en charge Claude Code, Codex CLI et Aider. Son architecture d'adaptateurs permet d'ajouter d'autres agents, comme Cursor (voir la [feuille de route](ROADMAP.md)).
 
 ## Fonctionnalités
 
@@ -90,8 +90,8 @@ Dans l'application, la page **Paramètres** permet de choisir les dossiers des s
 
 1. Cliquez sur **Importer des sessions**.
 2. Choisissez une méthode :
-   - **Depuis un fichier** : glissez un fichier `.jsonl`. Claude Code les range dans `~/.claude/projects/<projet>/<session>.jsonl`, Codex CLI dans `~/.codex/sessions/AAAA/MM/JJ/rollout-<date>-<id>.jsonl`. Le format est détecté automatiquement.
-   - **Sessions locales** : AgentTrail liste les sessions Claude Code et Codex CLI trouvées sur votre machine, filtrables par agent. Importez une sélection ou toutes les nouvelles. Les sessions Codex archivées et compressées (`.jsonl.zst`) sont incluses et décompressées à l'import (Node.js 22.15 ou plus récent).
+   - **Depuis un fichier** : glissez un fichier `.jsonl` ou `.aider.chat.history.md`. Claude Code les range dans `~/.claude/projects/<projet>/<session>.jsonl`, Codex CLI dans `~/.codex/sessions/AAAA/MM/JJ/rollout-<date>-<id>.jsonl`, Aider à la racine de chaque projet (`.aider.chat.history.md`). Le format est détecté automatiquement.
+   - **Sessions locales** : AgentTrail liste les sessions Claude Code, Codex CLI et Aider trouvées sur votre machine, filtrables par agent. Aider n'ayant pas de dossier central, indiquez dans Paramètres le dossier où chercher ses historiques (par exemple `~/Projets`). Importez une sélection ou toutes les nouvelles. Les sessions Codex archivées et compressées (`.jsonl.zst`) sont incluses et décompressées à l'import (Node.js 22.15 ou plus récent).
    - **Surveillance (optionnelle)** : dans Paramètres, cochez « Surveiller les dossiers et importer automatiquement ». Toutes les 10 secondes, les sessions nouvelles ou modifiées sont importées, y compris celles en cours d'écriture, qui se complètent au fil de l'eau. Les sessions déjà présentes au moment de l'activation ne sont pas importées en masse : importez-les depuis l'onglet « Sessions locales ». Désactivée par défaut.
 3. Explorez la **Vue d'ensemble**, ouvrez une session dans la **Chronologie** et dépliez un événement pour voir ses détails.
 4. Exportez une session depuis la chronologie ou la liste des sessions. La fenêtre d'export liste les informations sensibles qui seront masquées.
@@ -173,9 +173,18 @@ npm run test:all      # Tout enchaîner
 
 Pour Playwright, installez un navigateur avec `npx playwright install chromium`, ou indiquez un Chromium existant avec `PLAYWRIGHT_CHROMIUM_PATH=/usr/bin/chromium`.
 
+### Format Aider pris en charge
+
+Le format a été relevé dans le code source officiel d'Aider (dépôt `Aider-AI/aider`, v0.86 : `aider/io.py`, `coders/base_coder.py`, `coders/editblock_coder.py`, `repo.py`, `commands.py`). L'historique `.aider.chat.history.md` est du Markdown, complété à chaque session :
+
+- `# aider chat started at AAAA-MM-JJ HH:MM:SS` ouvre une session (un fichier en contient plusieurs) ; l'heure est locale, sans fuseau ;
+- messages de l'utilisateur : lignes `#### …` terminées par deux espaces ; réponses du modèle : Markdown brut ; messages d'Aider : `> …` terminés par deux espaces ;
+- annonces de démarrage (`Aider v…`, `Model:` / `Main model:`), modifications (`Applied edit to …`, `Creating empty file …`), commits (`Commit <hash> <message>`), commandes (`Running …` pour celles proposées par le modèle, `/run`, `!` et `/test` pour celles de l'utilisateur), confirmations et erreurs connues ;
+- différences : lues dans les blocs `SEARCH/REPLACE` de la réponse du modèle quand un seul bloc concerne le fichier.
+
 ## Limitations connues
 
-- Agents pris en charge : **Claude Code** et **Codex CLI**.
+- Agents pris en charge : **Claude Code**, **Codex CLI** et **Aider**.
 - Claude Code : le **code de sortie** n'apparaît que s'il est écrit dans le résultat (en cas d'échec : « Exit code N »). Pour une commande réussie, il reste « non communiqué ».
 - La **durée d'une commande** est l'écart entre l'appel et le résultat dans l'historique. Elle peut inclure un temps d'attente de validation par l'utilisateur.
 - Une **suppression de fichier** n'est détectée que pour une commande `rm` simple, sans joker, redirection ni enchaînement.
@@ -187,6 +196,15 @@ Pour Playwright, installez un navigateur avec `npx playwright install chromium`,
   - Codex ne dit pas si un outil autre qu'une commande ou un correctif a réussi : son statut reste « inconnu » ;
   - les correctifs `apply_patch` ne contiennent pas de numéros de ligne : la différence s'affiche en « avant / après » ;
   - le titre de session est le premier message de l'utilisateur (Codex enregistre les noms de session dans un fichier séparé, non lu).
+- **Aider** :
+  - seul le démarrage d'une session est daté : les événements n'ont pas d'heure, la session n'a ni fin ni durée ;
+  - l'heure de démarrage est lue dans le fuseau de la machine qui exécute AgentTrail ;
+  - le code de sortie et la sortie des commandes ne sont pas écrits dans l'historique : leur statut reste « inconnu » ;
+  - les jetons du rapport `Tokens:` sont arrondis (« 2.3k ») et parfois estimés par Aider : ils restent visibles dans la chronologie mais ne sont pas comptabilisés ;
+  - le chemin du projet n'est pas enregistré dans l'historique : la session s'affiche en « Projet inconnu » (l'onglet « Sessions locales » montre le dossier du fichier) ;
+  - l'identifiant d'une session est son heure de démarrage : deux projets démarrés à la même seconde seraient confondus ;
+  - une réponse du modèle contenant une ligne `#### …` ou `> …` terminée par deux espaces serait lue comme un message de l'utilisateur ou d'Aider ;
+  - les formats d'édition autres que `SEARCH/REPLACE` (`whole`, `udiff`…) n'affichent pas de différence.
 - Sous-agents Claude Code : importés automatiquement avec leur session depuis l'onglet « Sessions locales ». En glisser-déposer, déposez aussi les fichiers `agent-*.jsonl` : ils se rattachent d'eux-mêmes à leur session. Les sous-agents de Codex (fichiers de session distincts) restent des sessions séparées.
 
 ## Contribuer
@@ -195,7 +213,7 @@ Les contributions sont les bienvenues. Lisez [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Feuille de route
 
-Voir [ROADMAP.md](ROADMAP.md) : adaptateurs Cursor et Aider, comparaison de sessions, etc.
+Voir [ROADMAP.md](ROADMAP.md) : adaptateur Cursor, comparaison de sessions, etc.
 
 ## Auteur
 

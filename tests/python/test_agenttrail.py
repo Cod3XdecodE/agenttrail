@@ -30,6 +30,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "tests" / "fixtures" / "claude-code-sample.jsonl"
 CODEX_FIXTURE = ROOT / "tests" / "fixtures" / "codex-sample.jsonl"
+AIDER_FIXTURE = ROOT / "tests" / "fixtures" / "aider-sample.chat.history.md"
 SERVER = ROOT / "dist" / "server" / "server" / "index.js"
 SECRET = "sk-ant-api03-ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 LOCAL_DIR = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude")) / "projects"
@@ -526,6 +527,33 @@ class AgentTrailTest(unittest.TestCase):
                 self.assertEqual(auto[k], manual[k], k)
             self.assertGreater(self.api.get("/api/health")["watch"]["importedFiles"], before)
             self.assertIsNone(self.api.get("/api/health")["watch"]["lastError"])
+
+    def test_15_aider_history_matches_independent_count(self):
+        """Historique Aider (Markdown) : recomptage indépendant des sessions, commandes et fichiers."""
+        import re
+
+        text = AIDER_FIXTURE.read_text()
+        headers = re.findall(r"^# aider chat started at (\d{4}-\d\d-\d\d) (\d\d):(\d\d):(\d\d)$", text, re.M)
+        sessions = re.split(r"^# aider chat started at .*$", text, flags=re.M)[1:]
+        expected = []
+        for (d, hh, mm, ss), body in zip(headers, sessions):
+            lines = body.split("\n")
+            user = [l[5:-2] for l in lines if l.startswith("#### ") and l.endswith("  ")]
+            cmds = [l[len("> Running "):-2] for l in lines if l.startswith("> Running ") and l.endswith("  ")]
+            cmds += [u[5:] if u.startswith("/run ") else u[1:] for u in user if u.startswith("/run ") or u.startswith("!")]
+            edits = [l for l in lines if l.startswith("> Applied edit to ") and l.endswith("  ")]
+            expected.append((f"aider:aider-{d}T{hh}-{mm}-{ss}", len(cmds), len(edits)))
+        self.assertEqual(len(expected), 2)
+        status, rec = self.api.upload(text, ".aider.chat.history.md")
+        self.assertEqual(status, 200, rec)
+        self.assertEqual(rec["sessionsCount"], 2)
+        got = sorted((s["id"], s["commandsCount"], s["filesCount"]) for s in self.api.get("/api/sessions"))
+        # filesCount compte les fichiers distincts : on le recoupe à part.
+        self.assertEqual([(i, c) for i, c, _ in got], sorted((i, c) for i, c, _ in expected))
+        for sid, _, n_edits in expected:
+            acts = self.api.get(f"/api/sessions/{urllib.parse.quote(sid)}/events")
+            self.assertEqual(sum(1 for e in acts if e["category"] == "file_edit"), n_edits)
+        self.assertIsNone(self.api.get("/api/sessions")[0]["tokens"])
 
     def test_42_codex_local_discovery(self):
         """Arborescence Codex (sessions/AAAA/MM/JJ et archived_sessions), liens et chemins hors dossier."""

@@ -13,7 +13,8 @@ Cette feuille de route est indicative. Les priorités évoluent selon les retour
 
 ## Plus tard
 
-- [ ] Adaptateurs **Cursor** et **Aider**.
+- [x] Adaptateur **Aider** (`.aider.chat.history.md`).
+- [ ] Adaptateur **Cursor** (format non documenté : à relever sur de vraies données).
 - [ ] **Comparaison** de deux sessions côte à côte.
 - [ ] Liste virtualisée pour les chronologies de plusieurs dizaines de milliers d'événements.
 - [ ] Règles de masquage personnalisables (motifs propres à une entreprise).

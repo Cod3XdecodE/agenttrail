@@ -55,10 +55,10 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
     setJobs((js) => [...js, ...files.map((f) => ({ name: f.name, progress: 0, phase: 'envoi' as const }))]);
     for (const [k, file] of files.entries()) {
       const i = base + k;
-      if (!/\.(jsonl|ndjson|json)$/i.test(file.name)) {
+      if (!/\.(jsonl|ndjson|json|md)$/i.test(file.name)) {
         const error = /\.jsonl\.zst$/i.test(file.name)
           ? 'Session Codex compressée : importez-la depuis l’onglet « Sessions locales », ou décompressez-la avec « zstd -d ».'
-          : 'Extension non prise en charge : un fichier .jsonl est attendu.';
+          : 'Extension non prise en charge : un fichier .jsonl (Claude Code, Codex) ou .aider.chat.history.md (Aider) est attendu.';
         update(i, { phase: 'terminé', progress: 1, result: { fileName: file.name, status: 'failed', error } });
         continue;
       }
@@ -139,9 +139,9 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
                 >
                   <UploadCloud className="size-8 text-orange" aria-hidden />
                   <div>
-                    <p className="text-sm">Glissez-déposez vos fichiers .jsonl ici</p>
+                    <p className="text-sm">Glissez-déposez vos fichiers .jsonl ou .aider.chat.history.md ici</p>
                     <p className="mt-1 text-xs text-muted">
-                      Emplacements habituels : <code className="font-mono">~/.claude/projects/&lt;projet&gt;/&lt;session&gt;.jsonl</code> (Claude Code) et <code className="font-mono">~/.codex/sessions/AAAA/MM/JJ/rollout-….jsonl</code> (Codex CLI) · limite {fmtBytes(maxBytes)} par fichier
+                      Emplacements habituels : <code className="font-mono">~/.claude/projects/&lt;projet&gt;/&lt;session&gt;.jsonl</code> (Claude Code), <code className="font-mono">~/.codex/sessions/AAAA/MM/JJ/rollout-….jsonl</code> (Codex CLI) et <code className="font-mono">&lt;projet&gt;/.aider.chat.history.md</code> (Aider) · limite {fmtBytes(maxBytes)} par fichier
                     </p>
                   </div>
                   <button className="btn-primary" onClick={() => inputRef.current?.click()} disabled={busy}>
@@ -150,7 +150,7 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
                   <input
                     ref={inputRef}
                     type="file"
-                    accept=".jsonl,.ndjson,.json,application/x-ndjson"
+                    accept=".jsonl,.ndjson,.json,.md,application/x-ndjson,text/markdown"
                     multiple
                     className="hidden"
                     data-testid="import-input"
@@ -283,9 +283,9 @@ function LocalDiscovery({ busy, onImport }: { busy: boolean; onImport: (paths: s
             type="button"
             className={`chip ${agent === src.agent ? 'chip-active' : ''}`}
             onClick={() => setAgent(src.agent)}
-            title={src.available ? src.directory : `Dossier introuvable : ${src.directory}`}
+            title={src.available ? src.directory : src.directory ? `Dossier introuvable : ${src.directory}` : 'Dossier à choisir dans les Paramètres'}
           >
-            {src.label} ({src.available ? count(src.agent) : 'introuvable'})
+            {src.label} ({src.available ? count(src.agent) : src.directory ? 'introuvable' : 'non configuré'})
           </button>
         ))}
       </div>

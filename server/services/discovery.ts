@@ -29,6 +29,15 @@ export function codexArchivedDir(sessionsDir: string): string {
   return path.join(path.dirname(sessionsDir), 'archived_sessions');
 }
 
+/** Historique d'Aider, écrit à la racine du dépôt Git de chaque projet. */
+export const AIDER_FILE = '.aider.chat.history.md';
+
+/** Dossier parcouru pour Aider : uniquement s'il est configuré (Aider n'a pas de dossier central). */
+export function resolveAiderRoot(settings: AppSettings): string | null {
+  const dir = settings.aiderProjectsDir.trim();
+  return dir ? path.resolve(dir.replace(/^~(?=$|\/)/, os.homedir())) : null;
+}
+
 export function localSourceAvailable(dir: string): boolean {
   return existsSync(dir);
 }
@@ -39,6 +48,7 @@ export function localSources(settings: AppSettings): LocalSource[] {
   return [
     { agent: 'claude-code', label: 'Claude Code', directory: claude, available: localSourceAvailable(claude) },
     { agent: 'codex', label: 'Codex CLI', directory: codex, available: localSourceAvailable(codex) || localSourceAvailable(codexArchivedDir(codex)) },
+    { agent: 'aider', label: 'Aider', directory: resolveAiderRoot(settings) ?? '', available: (() => { const r = resolveAiderRoot(settings); return r !== null && localSourceAvailable(r); })() },
   ];
 }
 
@@ -49,6 +59,7 @@ function allowedRoots(settings: AppSettings): { agent: LocalAgent; root: string 
     { agent: 'claude-code', root: resolveProjectsDir(settings) },
     { agent: 'codex', root: codex },
     { agent: 'codex', root: codexArchivedDir(codex) },
+    ...(resolveAiderRoot(settings) ? [{ agent: 'aider' as const, root: resolveAiderRoot(settings)! }] : []),
   ];
 }
 
@@ -62,6 +73,7 @@ export async function discoverAll(settings: AppSettings, importedIds: Set<string
   const files = [
     ...(await discoverSessions(resolveProjectsDir(settings), importedIds)),
     ...(await discoverCodexSessions([codex, codexArchivedDir(codex)], importedIds, opts.readContent ?? true)),
+    ...(await discoverAiderSessions(resolveAiderRoot(settings), importedIds, opts.readContent ?? true, settings.maxImportMb * 1048576)),
   ];
   return files.sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
 }
@@ -219,7 +231,8 @@ export async function discoverCodexSessions(dirs: string[], importedIds: Set<str
  * Vérifie qu'un chemin demandé désigne bien un fichier de session situé dans le dossier autorisé
  * (protection contre « ../ », les liens symboliques sortants et les fichiers arbitraires).
  */
-export async function safeResolve(root: string, requested: string, maxBytes: number, allowZst = false): Promise<string> {
+/** `accept` : fichiers acceptés — `.jsonl`, `.jsonl` et `.jsonl.zst` (Codex), ou `.aider.chat.history.md`. */
+export async function safeResolve(root: string, requested: string, maxBytes: number, accept: 'jsonl' | 'codex' | 'aider' = 'jsonl'): Promise<string> {
   if (typeof requested !== 'string' || requested.includes('\0')) throw new PathError('Chemin invalide.');
   const realRoot = await fs.realpath(root).catch(() => {
     throw new PathError('Le dossier des sessions locales est introuvable.');
@@ -232,8 +245,10 @@ export async function safeResolve(root: string, requested: string, maxBytes: num
   if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
     throw new PathError("Accès refusé : le fichier n'est pas dans le dossier des sessions locales.");
   }
-  if (!real.endsWith('.jsonl') && !(allowZst && real.endsWith('.jsonl.zst'))) {
-    throw new PathError(allowZst ? 'Seuls les fichiers .jsonl et .jsonl.zst sont acceptés.' : 'Seuls les fichiers .jsonl sont acceptés.');
+  if (accept === 'aider' ? path.basename(real) !== AIDER_FILE : !real.endsWith('.jsonl') && !(accept === 'codex' && real.endsWith('.jsonl.zst'))) {
+    throw new PathError(
+      accept === 'aider' ? `Seuls les fichiers ${AIDER_FILE} sont acceptés.` : accept === 'codex' ? 'Seuls les fichiers .jsonl et .jsonl.zst sont acceptés.' : 'Seuls les fichiers .jsonl sont acceptés.',
+    );
   }
   const st = await fs.stat(real);
   if (!st.isFile()) throw new PathError("Ce chemin n'est pas un fichier.");
@@ -245,13 +260,16 @@ export async function safeResolve(root: string, requested: string, maxBytes: num
 export async function resolveLocalImport(settings: AppSettings, requested: string, maxBytes: number): Promise<{ agent: LocalAgent; real: string }> {
   if (typeof requested !== 'string' || requested.includes('\0')) throw new PathError('Chemin invalide.');
   const roots = allowedRoots(settings);
-  const lexical = roots.find(({ root }) => {
-    const rel = path.relative(root, path.resolve(root, requested));
-    return rel && !rel.startsWith('..') && !path.isAbsolute(rel);
-  });
+  // La racine la plus précise d'abord : le dossier Aider peut contenir les autres (ex. ~).
+  const lexical = [...roots]
+    .sort((a, b) => b.root.length - a.root.length)
+    .find(({ root }) => {
+      const rel = path.relative(root, path.resolve(root, requested));
+      return rel && !rel.startsWith('..') && !path.isAbsolute(rel);
+    });
   // Chemin relatif ou hors de toute racine : la vérification se fait sur la racine Claude Code.
   const { agent, root } = lexical ?? roots[0]!;
-  const real = await safeResolve(root, requested, maxBytes, agent === 'codex');
+  const real = await safeResolve(root, requested, maxBytes, agent === 'claude-code' ? 'jsonl' : agent);
   return { agent, real };
 }
 
@@ -270,4 +288,71 @@ export async function readSessionFile(real: string, maxBytes: number): Promise<s
     }
     throw new PathError('Fichier .zst illisible ou corrompu.');
   }
+}
+
+/** Dossiers jamais parcourus à la recherche d'historiques Aider. */
+const AIDER_SKIP = new Set(['node_modules', '__pycache__', 'venv', 'dist', 'build', 'target']);
+const AIDER_MAX_DEPTH = 5;
+const AIDER_MAX_DIRS = 20_000;
+
+/** En-têtes de session d'un historique Aider (identifiants calculés comme par l'adaptateur). */
+export function aiderSessionIds(text: string): string[] {
+  const ids: string[] = [];
+  const seen = new Map<string, number>();
+  for (const m of text.matchAll(/^# aider chat started at (\d{4}-\d\d-\d\d) (\d\d):(\d\d):(\d\d)\r?$/gm)) {
+    const base = `aider-${m[1]}T${m[2]}-${m[3]}-${m[4]}`;
+    const n = (seen.get(base) ?? 0) + 1;
+    seen.set(base, n);
+    ids.push(n > 1 ? `${base}-${n}` : base);
+  }
+  return ids;
+}
+
+/**
+ * Cherche les fichiers `.aider.chat.history.md` sous le dossier configuré : profondeur et
+ * nombre de dossiers limités, dossiers cachés et dépendances ignorés, liens jamais suivis.
+ */
+export async function discoverAiderSessions(root: string | null, importedIds: Set<string>, readContent = true, maxBytes = 50 * 1048576): Promise<DiscoveredFile[]> {
+  if (!root) return [];
+  const out: DiscoveredFile[] = [];
+  let visited = 0;
+  const walk = async (dir: string, depth: number) => {
+    if (++visited > AIDER_MAX_DIRS) return;
+    let entries;
+    try {
+      entries = await fs.readdir(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isFile() && entry.name === AIDER_FILE) {
+        try {
+          const st = await fs.stat(full);
+          let imported = false;
+          if (readContent && st.size <= maxBytes) {
+            const ids = aiderSessionIds(await fs.readFile(full, 'utf8'));
+            imported = ids.length > 0 && ids.every((id) => importedIds.has(id));
+          }
+          out.push({
+            path: full,
+            agent: 'aider',
+            project: dir,
+            fileName: entry.name,
+            sizeBytes: st.size,
+            modifiedAt: st.mtime.toISOString(),
+            imported,
+            compressed: false,
+            subagents: 0,
+          });
+        } catch {
+          /* fichier inaccessible : ignoré */
+        }
+        continue;
+      }
+      if (entry.isDirectory() && depth < AIDER_MAX_DEPTH && !entry.name.startsWith('.') && !AIDER_SKIP.has(entry.name)) await walk(full, depth + 1);
+    }
+  };
+  await walk(root, 0);
+  return out;
 }
