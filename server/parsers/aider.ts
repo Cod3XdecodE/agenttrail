@@ -35,6 +35,23 @@ const ERROR_PREFIXES = [
   'Unable to create ',
 ];
 
+/**
+ * Erreurs des fournisseurs de modèles : Aider écrit `str(exception)` de LiteLLM
+ * (`litellm.<Nom>Error: …`), puis l'explication associée (descriptions d'aider/exceptions.py).
+ */
+const PROVIDER_ERROR = /^litellm\.\w+:/;
+const PROVIDER_DESCRIPTIONS = new Set([
+  'The API provider is not able to authenticate you. Check your API key.',
+  "The API provider's servers are down or overloaded.",
+  'The API provider has refused the request due to a safety policy about the content.',
+  'The API provider was unable to fetch one or more images.',
+  'Permission was denied. Check your API key and/or credentials.',
+  'The API provider has rate limited you. Try again later or check your quotas.',
+  'The API provider timed out without returning a response. They may be down or overloaded.',
+  'You need to: pip install boto3',
+  'Insufficient credits with the API provider. Please add credits.',
+]);
+
 /** Marqueurs des blocs SEARCH/REPLACE (coders/editblock_coder.py). */
 const HEAD = /^<{5,9} SEARCH>?\s*$/;
 const DIVIDER = /^={5,9}\s*$/;
@@ -234,7 +251,17 @@ function buildSession(externalId: string, date: string, time: string, body: stri
     if ((m = /^Commit ([0-9a-f]{7,40}) ([\s\S]*)$/.exec(t))) {
       return void push('other', `Commit ${m[1]} · ${oneLine(m[2]!, 140)}`, { status: 'success', toolName: 'git', details: { commit: m[1], message: m[2] } });
     }
-    if (ERROR_PREFIXES.some((p) => t.startsWith(p))) return void push('error', oneLine(t), { status: 'error', details: { text: clip(t) } });
+    if (PROVIDER_DESCRIPTIONS.has(t)) {
+      // Explication d'une erreur du fournisseur : rattachée à l'erreur qui la précède.
+      const prev = s.events[s.events.length - 1];
+      if (prev?.category === 'error' && prev.details && !('description' in prev.details)) {
+        prev.details.description = t;
+        prev.summary = t;
+        return;
+      }
+      return void push('error', t, { status: 'error', details: { text: t } });
+    }
+    if (PROVIDER_ERROR.test(t) || ERROR_PREFIXES.some((p) => t.startsWith(p))) return void push('error', oneLine(t), { status: 'error', details: { text: clip(t) } });
     if ((m = /^([\s\S]*?) \(Y\)es\/\(N\)o[^\]]*\]: ?(.*)$/.exec(t))) {
       const answer = m[2]!.trim().toLowerCase();
       return void push('other', `${oneLine(m[1]!, 140)} → ${ANSWERS[answer[0] ?? ''] ?? (answer || 'réponse par défaut')}`, { details: { question: m[1], answer: m[2] } });

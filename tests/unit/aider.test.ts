@@ -99,6 +99,39 @@ describe('adaptateur Aider · lecture', () => {
   });
 });
 
+describe('adaptateur Aider · historique réel (Aider 0.86.2)', () => {
+  // Écrit par Aider 0.86.2 lui-même (5 lancements, sans clé d'API) ; seul le chemin personnel
+  // de la ligne de commande a été remplacé par /home/dev.
+  const real = readFileSync(new URL('../fixtures/aider-real.chat.history.md', import.meta.url), 'utf8');
+  const r = parseHistory(real);
+
+  it('lit chaque lancement comme une session, avec version et modèle', () => {
+    expect(r.adapter).toBe('aider');
+    expect(r.warnings).toEqual([]);
+    expect(r.sessions).toHaveLength(5);
+    expect(r.sessions.every((s) => s.agentVersion === '0.86.2' && s.model === 'gpt-4o')).toBe(true);
+    // Annonces, ligne de commande et question .gitignore précèdent le premier message.
+    const ann = (r.sessions[0]!.events[0]!.details as { announcements: string[] }).announcements;
+    expect(ann).toHaveLength(9);
+    expect(ann[1]).toBe('Add .aider* to .gitignore (recommended)? (Y)es/(N)o [Yes]: y');
+  });
+
+  it('relève les commandes /run, ! et /test', () => {
+    expect(r.sessions.flatMap((s) => s.commands.map((c) => c.command))).toEqual(['echo bonjour', 'ls -la', "python3 -c 'import sys; sys.exit(3)'"]);
+    expect(r.sessions.flatMap((s) => s.events.filter((e) => e.category === 'command').map((e) => e.toolName))).toEqual(['/run', '!', '/test']);
+  });
+
+  it('classe les erreurs du fournisseur avec leur explication, une erreur par échec', () => {
+    const last = r.sessions[4]!;
+    expect(last.title).toBe('Ajoute une fonction de tri');
+    const errors = last.events.filter((e) => e.category === 'error');
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({ status: 'error', summary: 'The API provider is not able to authenticate you. Check your API key.' });
+    expect((errors[0]!.details as { text: string }).text).toMatch(/^litellm\.AuthenticationError: /);
+    expect(r.sessions.reduce((n, s) => n + s.events.filter((e) => e.category === 'error').length, 0)).toBe(2);
+  });
+});
+
 describe('adaptateur Aider · stockage, export et dossiers locaux', () => {
   let root: string;
   beforeEach(() => {

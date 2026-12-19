@@ -7,7 +7,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ### Ajouté
 
-- Adaptateur **Aider** : historiques `.aider.chat.history.md` (plusieurs sessions par fichier, messages, réponses, commandes, fichiers modifiés avec différences `SEARCH/REPLACE`, commits, erreurs), détecté automatiquement ; recherche des historiques sous un dossier de projets configurable, import local et surveillance.
+- Adaptateur **Aider** : historiques `.aider.chat.history.md` (plusieurs sessions par fichier, messages, réponses, commandes, fichiers modifiés avec différences `SEARCH/REPLACE`, commits, erreurs), détecté automatiquement ; recherche des historiques sous un dossier de projets configurable, import local et surveillance. Erreurs des fournisseurs de modèles reconnues ; vérifié sur un vrai historique d'Aider 0.86.2.
 
 ### Modifié
 
