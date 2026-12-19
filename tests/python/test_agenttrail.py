@@ -243,10 +243,29 @@ class AgentTrailTest(unittest.TestCase):
         self.assertEqual([i["status"] for i in imports[:3]], ["failed", "failed", "duplicate"])
 
     def test_12_size_limit(self):
+        """Taille annoncée au-delà de la limite : refus immédiat, avant tout envoi du contenu.
+
+        Le corps n'est pas envoyé : le serveur répond 413 sans l'attendre et peut fermer la
+        connexion, ce qui ferait échouer au hasard un client encore en train d'envoyer 1 Mo.
+        """
+        import http.client
+
         self.api.json("PUT", "/api/settings", {"maxImportMb": 1})
-        status, r = self.api.upload("x" * (1024 * 1024 + 1))
-        self.assertEqual(status, 413)
-        self.assertIn("trop volumineux", r["error"])
+        host, port = urllib.parse.urlsplit(self.api.base).netloc.split(":")
+        conn = http.client.HTTPConnection(host, int(port), timeout=30)
+        try:
+            conn.putrequest("POST", "/api/import")
+            conn.putheader("Content-Type", "application/x-ndjson")
+            conn.putheader("X-File-Name", "gros.jsonl")
+            conn.putheader("Content-Length", str(1024 * 1024 + 1))
+            conn.endheaders()
+            res = conn.getresponse()
+            body = json.loads(res.read())
+        finally:
+            conn.close()
+        self.assertEqual(res.status, 413)
+        self.assertIn("trop volumineux", body["error"])
+        self.assertEqual(self.api.get("/api/health")["sessions"], 0)
 
     def test_13_growing_session_is_merged(self):
         lines = FIXTURE.read_text().splitlines()
