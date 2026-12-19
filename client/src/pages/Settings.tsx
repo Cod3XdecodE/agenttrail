@@ -34,7 +34,7 @@ export function SettingsPage() {
   const save = async () => {
     setMessage(null);
     try {
-      await apiSend('PUT', '/settings', { claudeProjectsDir: form.claudeProjectsDir.trim(), codexSessionsDir: form.codexSessionsDir.trim(), maxImportMb: Number(form.maxImportMb), watchEnabled: form.watchEnabled });
+      await apiSend('PUT', '/settings', { claudeProjectsDir: form.claudeProjectsDir.trim(), codexSessionsDir: form.codexSessionsDir.trim(), aiderProjectsDir: form.aiderProjectsDir.trim(), maxImportMb: Number(form.maxImportMb), watchEnabled: form.watchEnabled });
       setMessage({ ok: true, text: 'Paramètres enregistrés.' });
       bump();
     } catch (e) {
@@ -73,6 +73,13 @@ export function SettingsPage() {
               <input className="input mt-1.5 font-mono" placeholder={codexDefault} value={form.codexSessionsDir} onChange={(e) => setForm({ ...form, codexSessionsDir: e.target.value })} />
               <span className="mt-1 block text-xs text-muted">
                 Laisser vide pour utiliser l’emplacement par défaut ({codexDefault}). Le dossier voisin « archived_sessions » est aussi parcouru. Les sessions compressées (.jsonl.zst) sont décompressées à l’import.
+              </span>
+            </label>
+            <label className="block">
+              <span className="text-sm">Dossier des projets Aider</span>
+              <input className="input mt-1.5 font-mono" placeholder="ex. ~/Projets" value={form.aiderProjectsDir} onChange={(e) => setForm({ ...form, aiderProjectsDir: e.target.value })} />
+              <span className="mt-1 block text-xs text-muted">
+                Aider écrit son historique (.aider.chat.history.md) à la racine de chaque projet. AgentTrail le cherche sous ce dossier, sur 5 niveaux au plus, sans entrer dans les dossiers cachés ni node_modules. Laisser vide pour ne pas chercher.
               </span>
             </label>
             <label className="block">

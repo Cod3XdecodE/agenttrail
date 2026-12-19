@@ -82,5 +82,7 @@ export interface AgentAdapter {
   label: string;
   /** Indique si les premières entrées (déjà décodées) correspondent à ce format. */
   detect(sample: unknown[]): boolean;
+  /** Détection sur le texte brut, pour les formats qui ne sont pas du JSONL (Aider : Markdown). */
+  detectText?(text: string): boolean;
   parse(text: string): ParseResult;
 }

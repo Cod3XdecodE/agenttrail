@@ -3,6 +3,17 @@
 Toutes les évolutions notables d'AgentTrail sont consignées ici.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage [SemVer](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Ajouté
+
+- Adaptateur **Aider** : historiques `.aider.chat.history.md` (plusieurs sessions par fichier, messages, réponses, commandes, fichiers modifiés avec différences `SEARCH/REPLACE`, commits, erreurs), détecté automatiquement ; recherche des historiques sous un dossier de projets configurable, import local et surveillance.
+
+### Modifié
+
+- Une session dont un seul instant est connu n'affiche plus une durée nulle mais une fin inconnue.
+- Légendes des différences : « tel que transmis par l'agent ».
+
 ## [0.2.0] — 2026-12-19
 
 ### Ajouté

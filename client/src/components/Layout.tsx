@@ -99,7 +99,7 @@ function DataStatus() {
           {data.sessions} session{data.sessions > 1 ? 's' : ''} · base SQLite locale
           {(data.localSources ?? []).map((src) => (
             <span key={src.agent} className="block">
-              {src.label} : {src.available ? 'détectées' : 'dossier introuvable'}
+              {src.label} : {src.available ? 'détectées' : src.directory ? 'dossier introuvable' : 'non configuré'}
             </span>
           ))}
           {watch?.enabled && (

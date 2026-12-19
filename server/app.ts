@@ -28,6 +28,7 @@ const settingsSchema = z
   .object({
     claudeProjectsDir: z.string().max(1024).optional(),
     codexSessionsDir: z.string().max(1024).optional(),
+    aiderProjectsDir: z.string().max(1024).optional(),
     maxImportMb: z.number().int().min(1).max(500).optional(),
     watchEnabled: z.boolean().optional(),
   })

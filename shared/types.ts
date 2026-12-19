@@ -208,7 +208,7 @@ export interface ImportWarning {
   message: string;
 }
 
-export type LocalAgent = 'claude-code' | 'codex';
+export type LocalAgent = 'claude-code' | 'codex' | 'aider';
 
 export interface LocalSource {
   agent: LocalAgent;
@@ -246,6 +246,8 @@ export interface RedactionFinding {
 export interface AppSettings {
   claudeProjectsDir: string;
   codexSessionsDir: string;
+  /** Dossier parcouru à la recherche des fichiers .aider.chat.history.md (vide : désactivé). */
+  aiderProjectsDir: string;
   maxImportMb: number;
   /** Import automatique des sessions nouvelles ou modifiées dans les dossiers locaux. */
   watchEnabled: boolean;

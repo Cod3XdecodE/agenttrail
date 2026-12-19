@@ -66,6 +66,7 @@ export function sessionLabel(row: { title?: unknown; external_id?: unknown; id?:
 export const DEFAULT_SETTINGS: AppSettings = {
   claudeProjectsDir: '',
   codexSessionsDir: '',
+  aiderProjectsDir: '',
   maxImportMb: 50,
   watchEnabled: false,
 };
@@ -327,7 +328,8 @@ export class Store {
       .prepare(
         `update sessions set
            started_at = (select min(timestamp) from events where session_id = @id),
-           ended_at = (select max(timestamp) from events where session_id = @id)
+           -- Un seul instant connu (Aider ne date que le démarrage) : fin inconnue, pas une durée nulle.
+           ended_at = (select nullif(max(timestamp), min(timestamp)) from events where session_id = @id)
          where id = @id`,
       )
       .run({ id: sessionId });
@@ -845,6 +847,7 @@ export class Store {
     return {
       claudeProjectsDir: map.get('claudeProjectsDir') ?? DEFAULT_SETTINGS.claudeProjectsDir,
       codexSessionsDir: map.get('codexSessionsDir') ?? DEFAULT_SETTINGS.codexSessionsDir,
+      aiderProjectsDir: map.get('aiderProjectsDir') ?? DEFAULT_SETTINGS.aiderProjectsDir,
       maxImportMb: Number(map.get('maxImportMb') ?? DEFAULT_SETTINGS.maxImportMb),
       watchEnabled: map.has('watchEnabled') ? map.get('watchEnabled') === 'true' : DEFAULT_SETTINGS.watchEnabled,
     };

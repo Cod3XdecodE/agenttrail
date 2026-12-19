@@ -178,6 +178,7 @@ describe('API · sessions Codex locales', () => {
     expect(d.body.sources.map((s: { agent: string; available: boolean }) => [s.agent, s.available])).toEqual([
       ['claude-code', true],
       ['codex', true],
+      ['aider', false], // aucun dossier Aider configuré
     ]);
     const res = await local(request(app).post('/api/discover/import')).send({ paths: [codex[0].path] });
     expect(res.body[0]).toMatchObject({ status: 'partial', adapter: 'codex' });
