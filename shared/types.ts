@@ -199,6 +199,8 @@ export interface ImportRecord {
   warnings: ImportWarning[];
   error: string | null;
   createdAt: string;
+  /** Import local : transcriptions de sous-agents importées avec la session. */
+  subagents?: number;
 }
 
 export interface ImportWarning {
@@ -225,6 +227,8 @@ export interface DiscoveredFile {
   agent: LocalAgent;
   /** Session Codex compressée (.jsonl.zst), décompressée à l'import. */
   compressed: boolean;
+  /** Transcriptions de sous-agents trouvées à côté de la session (Claude Code). */
+  subagents: number;
   project: string;
   fileName: string;
   sizeBytes: number;

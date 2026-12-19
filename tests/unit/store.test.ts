@@ -171,3 +171,36 @@ describe('stockage SQLite · sessions Codex CLI', () => {
     expect(toMarkdown(bundle)).not.toContain(key);
   });
 });
+
+describe('stockage SQLite · sous-agents', () => {
+  let parentOrder: string[] = [];
+  const listParent = () => parentOrder;
+  const sub = readFileSync(new URL('../fixtures/claude-code-subagent.jsonl', import.meta.url), 'utf8');
+
+  it('intercale le sous-agent par horodatage et additionne les jetons', () => {
+    store.importText({ fileName: 'sess-0001.jsonl', text: sample, source: 'upload' });
+    const before = store.getSession('claude-code:sess-0001')!;
+    parentOrder = store.listEvents('claude-code:sess-0001').map((e) => e.id);
+    store.importText({ fileName: 'agent-a7c1e9.jsonl', text: sub, source: 'upload' });
+    const s = store.getSession('claude-code:sess-0001')!;
+    expect(s.title).toBe('Fonction de tri');
+    expect(s.eventsCount).toBe(before.eventsCount + 5);
+    expect(s.tokens).toEqual({ input: 15 + 5, output: 27 + 20, cacheRead: 300 + 90, cacheWrite: 50 + 8, reasoning: null });
+    const ev = store.listEvents('claude-code:sess-0001');
+    expect(ev.map((e) => e.seq)).toEqual(ev.map((_, i) => i));
+    const stamps = ev.map((e) => e.timestamp).filter((x): x is string => x !== null);
+    expect([...stamps].sort()).toEqual(stamps);
+    const side = ev.map((e, i) => ((e.details as { agentId?: string } | null)?.agentId === 'a7c1e9' ? i : -1)).filter((i) => i >= 0);
+    expect(side).toHaveLength(5);
+    expect(side[0]).toBeGreaterThan(0); // après le début de la session parente…
+    expect(side[4]).toBeLessThan(ev.length - 1); // …qui reprend ensuite.
+    // Un événement sans horodatage du parent reste à sa place relative dans son fichier.
+    const parentOnly = ev.filter((e) => (e.details as { agentId?: string } | null)?.agentId !== 'a7c1e9').map((e) => e.id);
+    expect(parentOnly).toEqual(before.eventsCount ? listParent() : []);
+    // Réimporter les deux fichiers ne change rien.
+    store.importText({ fileName: 'copie-parent.jsonl', text: sample + '\n', source: 'upload' });
+    store.importText({ fileName: 'copie-agent.jsonl', text: sub + '\n', source: 'upload' });
+    expect(store.getSession('claude-code:sess-0001')!.tokens?.output).toBe(47);
+    expect(store.listEvents('claude-code:sess-0001')).toHaveLength(s.eventsCount);
+  });
+});

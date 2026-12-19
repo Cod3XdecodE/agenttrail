@@ -15,6 +15,13 @@
  *   l'outil. Pour Bash : `stdout`, `stderr`, `interrupted`. Pour Write/Edit : `filePath`,
  *   `type` (`create`/`update`), `content`, `structuredPatch`.
  *
+ * Sous-agents : Claude Code écrit leur transcription dans
+ * `<projet>/<sessionId>/subagents/agent-<agentId>.jsonl`. Ces lignes portent le `sessionId` de la
+ * session parente, `isSidechain: true` et `agentId` : elles se rattachent donc d'elles-mêmes à la
+ * session parente. Le premier message « user » d'un sous-agent est la consigne envoyée par
+ * l'agent principal, pas un message de l'utilisateur. Côté parent, le résultat de l'outil `Agent`
+ * contient le même `agentId` (`toolUseResult.agentId`).
+ *
  * Tout champ absent est laissé vide : aucune valeur n'est inventée.
  */
 import { z } from 'zod';
@@ -57,7 +64,7 @@ interface SessionState {
   summaryTitle: string | null;
   failedFileIndexes: Set<number>;
   /** `usage` par identifiant de message : Claude Code le répète sur chaque ligne d'une même réponse. */
-  usageByMessage: Map<string, { input: number; output: number; cacheRead: number; cacheWrite: number }>;
+  usageByMessage: Map<string, { source: string; input: number; output: number; cacheRead: number; cacheWrite: number }>;
 }
 
 function newState(sessionId: string): SessionState {
@@ -76,6 +83,7 @@ function newState(sessionId: string): SessionState {
       files: [],
       commands: [],
       tokens: null,
+      tokenSources: {},
     },
     seq: 0,
     toolUses: new Map(),
@@ -241,10 +249,11 @@ export const claudeCodeAdapter: AgentAdapter = {
       if (state.usageByMessage.size > 0) {
         const tot = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: null };
         for (const u of state.usageByMessage.values()) {
-          tot.input += u.input;
-          tot.output += u.output;
-          tot.cacheRead += u.cacheRead;
-          tot.cacheWrite += u.cacheWrite;
+          const src = (s.tokenSources[u.source] ??= { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: null });
+          for (const k of ['input', 'output', 'cacheRead', 'cacheWrite'] as const) {
+            src[k] += u[k];
+            tot[k] += u[k];
+          }
         }
         s.tokens = tot;
       }
@@ -268,6 +277,7 @@ function handleConversationEntry(state: SessionState, entry: Entry, lineNo: numb
   state.uuids.add(uuid);
   const timestamp = normalizeTimestamp(entry.timestamp);
   const isSidechain = entry.isSidechain === true;
+  const agentId = isSidechain ? str(entry.agentId) : null;
 
   s.projectPath ??= str(entry.cwd);
   s.gitBranch = str(entry.gitBranch) ?? s.gitBranch;
@@ -290,6 +300,7 @@ function handleConversationEntry(state: SessionState, entry: Entry, lineNo: numb
       details: null,
       isSidechain,
       ...extra,
+      ...(agentId ? { details: { ...(extra.details ?? {}), agentId } } : {}),
       summary: summary || '(vide)',
     });
     return s.events.length - 1;
@@ -325,6 +336,7 @@ function handleConversationEntry(state: SessionState, entry: Entry, lineNo: numb
     const messageId = str(message.id);
     if (usage && messageId && model !== '<synthetic>') {
       state.usageByMessage.set(messageId, {
+        source: agentId ?? 'main',
         input: tokenCount(usage.input_tokens),
         output: tokenCount(usage.output_tokens),
         cacheRead: tokenCount(usage.cache_read_input_tokens),
@@ -355,14 +367,14 @@ function handleConversationEntry(state: SessionState, entry: Entry, lineNo: numb
 
   // entry.type === 'user'
   if (typeof content === 'string') {
-    handleUserText(state, content, isMeta, 0, push);
+    handleUserText(state, content, isMeta, 0, push, isSidechain);
     return;
   }
   if (!Array.isArray(content)) return;
   content.forEach((block, i) => {
     if (!isRecord(block)) return;
     if (block.type === 'text' && typeof block.text === 'string') {
-      handleUserText(state, block.text, isMeta, i, push);
+      handleUserText(state, block.text, isMeta, i, push, isSidechain);
     } else if (block.type === 'image') {
       push(i, 'other', 'Image jointe au message');
     } else if (block.type === 'tool_result') {
@@ -378,8 +390,13 @@ type PushFn = (
   extra?: Partial<Omit<NormalizedEvent, 'id' | 'seq' | 'category' | 'summary'>>,
 ) => number;
 
-function handleUserText(state: SessionState, text: string, isMeta: boolean, i: number, push: PushFn) {
+function handleUserText(state: SessionState, text: string, isMeta: boolean, i: number, push: PushFn, isSidechain = false) {
   if (!text.trim()) return;
+  if (isSidechain && !isMeta) {
+    // Dans une transcription de sous-agent, le « user » est l'agent principal qui délègue.
+    push(i, 'other', `Consigne transmise au sous-agent : ${oneLine(text, 140)}`, { details: { text: clip(text) } });
+    return;
+  }
   const slash = /<command-name>([^<]*)<\/command-name>/.exec(text);
   if (slash) {
     push(i, 'other', `Commande slash : ${oneLine(slash[1] ?? '', 80)}`, { details: { text: clip(text) } });
@@ -504,6 +521,12 @@ function handleToolResult(
   if (pending) {
     const toolEvent = s.events[pending.eventIndex];
     if (toolEvent) toolEvent.status = isError ? 'error' : 'success';
+    // Appel qui a lancé un sous-agent : on garde son identifiant pour relier les deux.
+    const launched = turObj ? str(turObj.agentId) : null;
+    if (toolEvent && launched) {
+      toolEvent.details = { ...(toolEvent.details ?? {}), launchedAgentId: launched };
+      toolEvent.summary = `Sous-agent lancé · ${oneLine(str(turObj?.description) ?? toolEvent.summary, 120)}`;
+    }
 
     if (pending.commandIndex !== null) {
       const cmd = s.commands[pending.commandIndex]!;

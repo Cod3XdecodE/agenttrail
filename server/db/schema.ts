@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, index, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, index, primaryKey, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 export const imports = sqliteTable(
   'imports',
@@ -48,6 +48,23 @@ export const sessions = sqliteTable(
   ],
 );
 
+/** Jetons par source d'une session (agent principal, chaque sous-agent). */
+export const tokenSources = sqliteTable(
+  'token_sources',
+  {
+    sessionId: text('session_id')
+      .notNull()
+      .references(() => sessions.id, { onDelete: 'cascade' }),
+    source: text('source').notNull(),
+    inputTokens: integer('input_tokens').notNull(),
+    outputTokens: integer('output_tokens').notNull(),
+    cacheReadTokens: integer('cache_read_tokens').notNull(),
+    cacheWriteTokens: integer('cache_write_tokens').notNull(),
+    reasoningTokens: integer('reasoning_tokens'),
+  },
+  (t) => [primaryKey({ columns: [t.sessionId, t.source] })],
+);
+
 export const events = sqliteTable(
   'events',
   {
@@ -57,6 +74,8 @@ export const events = sqliteTable(
       .references(() => sessions.id, { onDelete: 'cascade' }),
     seq: integer('seq').notNull(),
     timestamp: text('timestamp'),
+    /** Clé de tri : l'horodatage, ou à défaut celui de l'événement précédent du même fichier. */
+    sortKey: text('sort_key'),
     category: text('category').notNull(),
     toolName: text('tool_name'),
     toolUseId: text('tool_use_id'),

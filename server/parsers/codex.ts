@@ -261,6 +261,7 @@ export const codexAdapter: AgentAdapter = {
         files: [],
         commands: [],
         tokens: null,
+        tokenSources: {},
       },
       seq: 0,
       calls: new Map(),
@@ -373,6 +374,7 @@ export const codexAdapter: AgentAdapter = {
     s.startedAt = stamps[0] ?? null;
     s.endedAt = stamps[stamps.length - 1] ?? null;
 
+    if (s.tokens) s.tokenSources = { main: s.tokens };
     const sessions = s.events.length ? [s] : [];
     if (sessions.length === 0 && stats.lines > 0) {
       warnings.push({ line: null, message: 'Aucun événement de conversation exploitable trouvé dans ce fichier.' });

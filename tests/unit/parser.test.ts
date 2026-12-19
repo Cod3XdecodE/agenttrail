@@ -122,3 +122,37 @@ describe('détection des suppressions « rm »', () => {
     expect(detectRmTargets('git rm a')).toEqual([]);
   });
 });
+
+describe('transcriptions de sous-agents Claude Code', () => {
+  const sub = readFileSync(new URL('../fixtures/claude-code-subagent.jsonl', import.meta.url), 'utf8');
+  const r = parseHistory(sub);
+  const s = r.sessions[0]!;
+
+  it('rattache la transcription à la session parente', () => {
+    expect(r.adapter).toBe('claude-code');
+    expect(s.externalId).toBe('sess-0001');
+    expect(s.events.every((e) => e.isSidechain)).toBe(true);
+    expect(s.events.every((e) => (e.details as { agentId?: string }).agentId === 'a7c1e9')).toBe(true);
+  });
+
+  it('ne prend pas la consigne du sous-agent pour un message de l’utilisateur', () => {
+    expect(s.events.filter((e) => e.category === 'user_message')).toHaveLength(0);
+    expect(s.events[0]!.summary).toBe('Consigne transmise au sous-agent : Liste les fichiers de src et lance les tests.');
+    expect(s.title).toBeNull();
+  });
+
+  it('lit les commandes et ventile les jetons par sous-agent', () => {
+    expect(s.commands.map((c) => c.command)).toEqual(['ls src']);
+    expect(s.tokenSources).toEqual({ a7c1e9: { input: 5, output: 20, cacheRead: 90, cacheWrite: 8, reasoning: null } });
+  });
+
+  it('relie l’appel Agent du parent au sous-agent lancé', () => {
+    const parent = [
+      { type: 'assistant', sessionId: 'p1', uuid: 'u1', timestamp: '2026-03-01T10:00:00Z', message: { id: 'm1', role: 'assistant', content: [{ type: 'tool_use', id: 't1', name: 'Agent', input: { description: 'Explorer src', prompt: 'x' } }] } },
+      { type: 'user', sessionId: 'p1', uuid: 'u2', timestamp: '2026-03-01T10:00:05Z', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }] }, toolUseResult: { agentId: 'a7c1e9', description: 'Explorer src', status: 'completed' } },
+    ].map((x) => JSON.stringify(x)).join('\n');
+    const call = parseHistory(parent).sessions[0]!.events[0]!;
+    expect(call.summary).toBe('Sous-agent lancé · Explorer src');
+    expect((call.details as { launchedAgentId?: string }).launchedAgentId).toBe('a7c1e9');
+  });
+});

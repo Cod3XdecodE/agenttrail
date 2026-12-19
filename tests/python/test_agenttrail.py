@@ -500,6 +500,10 @@ class AgentTrailTest(unittest.TestCase):
         self.assertEqual(len([f for f in found["files"] if f["agent"] == "claude-code"]), len(files))
         texts = {str(f): f.read_text(errors="replace") for f in files}
         _, results = self.api.json("POST", "/api/discover/import", {"paths": list(texts)})
+        # Les transcriptions de sous-agents sont importées avec leur session : on les recompte aussi.
+        subs = sorted(LOCAL_DIR.glob("*/*/subagents/agent-*.jsonl"))
+        self.assertEqual(sum(r.get("subagents", 0) for r in results), len(subs))
+        texts.update({str(f): f.read_text(errors="replace") for f in subs})
         for r in results:
             self.assertIn(r["status"], ("success", "partial", "duplicate"), r)
         expected_bash = 0

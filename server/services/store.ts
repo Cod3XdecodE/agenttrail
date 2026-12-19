@@ -189,11 +189,6 @@ export class Store {
         startedAt: s.startedAt,
         endedAt: s.endedAt,
         isDemo,
-        inputTokens: s.tokens?.input ?? null,
-        outputTokens: s.tokens?.output ?? null,
-        cacheReadTokens: s.tokens?.cacheRead ?? null,
-        cacheWriteTokens: s.tokens?.cacheWrite ?? null,
-        reasoningTokens: s.tokens?.reasoning ?? null,
         lastImportId: importId,
         createdAt: now,
         updatedAt: now,
@@ -206,12 +201,6 @@ export class Store {
           gitBranch: sql`coalesce(excluded.git_branch, ${t.sessions.gitBranch})`,
           agentVersion: sql`coalesce(excluded.agent_version, ${t.sessions.agentVersion})`,
           model: sql`coalesce(excluded.model, ${t.sessions.model})`,
-          // Une session ne fait que grandir : on garde le total le plus élevé connu.
-          inputTokens: sql`max(coalesce(excluded.input_tokens, ${t.sessions.inputTokens}), coalesce(${t.sessions.inputTokens}, excluded.input_tokens))`,
-          outputTokens: sql`max(coalesce(excluded.output_tokens, ${t.sessions.outputTokens}), coalesce(${t.sessions.outputTokens}, excluded.output_tokens))`,
-          cacheReadTokens: sql`max(coalesce(excluded.cache_read_tokens, ${t.sessions.cacheReadTokens}), coalesce(${t.sessions.cacheReadTokens}, excluded.cache_read_tokens))`,
-          cacheWriteTokens: sql`max(coalesce(excluded.cache_write_tokens, ${t.sessions.cacheWriteTokens}), coalesce(${t.sessions.cacheWriteTokens}, excluded.cache_write_tokens))`,
-          reasoningTokens: sql`max(coalesce(excluded.reasoning_tokens, ${t.sessions.reasoningTokens}), coalesce(${t.sessions.reasoningTokens}, excluded.reasoning_tokens))`,
           lastImportId: importId,
           updatedAt: now,
         },
@@ -220,7 +209,9 @@ export class Store {
 
     const before = this.raw.prepare('select count(*) as n from events where session_id = ?').get(sessionId) as { n: number };
 
-    for (const e of s.events) {
+    let lastStamp: string | null = null;
+    for (const e of [...s.events].sort((a, b) => a.seq - b.seq)) {
+      lastStamp = e.timestamp ?? lastStamp;
       this.db
         .insert(t.events)
         .values({
@@ -228,6 +219,7 @@ export class Store {
           sessionId,
           seq: e.seq,
           timestamp: e.timestamp,
+          sortKey: lastStamp,
           category: e.category,
           toolName: e.toolName,
           toolUseId: e.toolUseId,
@@ -240,6 +232,7 @@ export class Store {
           target: t.events.id,
           set: {
             seq: e.seq,
+            sortKey: lastStamp,
             category: e.category,
             status: e.status,
             summary: e.summary,
@@ -277,6 +270,45 @@ export class Store {
         })
         .run();
     }
+
+    // Jetons par source : une source ne fait que grandir (on garde le plus grand total connu),
+    // et le total de la session est la somme des sources (agent principal + sous-agents).
+    for (const [source, tk] of Object.entries(s.tokenSources)) {
+      this.raw
+        .prepare(
+          `insert into token_sources (session_id, source, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, reasoning_tokens)
+           values (@sid, @source, @input, @output, @cacheRead, @cacheWrite, @reasoning)
+           on conflict (session_id, source) do update set
+             input_tokens = max(input_tokens, excluded.input_tokens),
+             output_tokens = max(output_tokens, excluded.output_tokens),
+             cache_read_tokens = max(cache_read_tokens, excluded.cache_read_tokens),
+             cache_write_tokens = max(cache_write_tokens, excluded.cache_write_tokens),
+             reasoning_tokens = max(coalesce(reasoning_tokens, excluded.reasoning_tokens), coalesce(excluded.reasoning_tokens, reasoning_tokens))`,
+        )
+        .run({ sid: sessionId, source, ...tk });
+    }
+    this.raw
+      .prepare(
+        `update sessions set
+           input_tokens = (select sum(input_tokens) from token_sources where session_id = @id),
+           output_tokens = (select sum(output_tokens) from token_sources where session_id = @id),
+           cache_read_tokens = (select sum(cache_read_tokens) from token_sources where session_id = @id),
+           cache_write_tokens = (select sum(cache_write_tokens) from token_sources where session_id = @id),
+           reasoning_tokens = (select sum(reasoning_tokens) from token_sources where session_id = @id)
+         where id = @id`,
+      )
+      .run({ id: sessionId });
+
+    // Ordre chronologique commun : les événements d'un fichier importé à part (sous-agent)
+    // s'intercalent par horodatage ; l'ordre du fichier départage les égalités.
+    // Lecture de l'ordre d'abord, écriture ensuite : une sous-requête qui relit la table
+    // pendant sa mise à jour donnerait des numéros en double.
+    const ordered = this.raw
+      .prepare('select id from events where session_id = ? order by sort_key is null, sort_key, seq, id')
+      .pluck()
+      .all(sessionId) as string[];
+    const setSeq = this.raw.prepare('update events set seq = ? where id = ?');
+    ordered.forEach((id, n) => setSeq.run(n, id));
 
     // Bornes temporelles recalculées sur l'ensemble des événements connus.
     this.raw

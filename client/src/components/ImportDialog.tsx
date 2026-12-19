@@ -204,6 +204,7 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
                               <p>
                                 {job.result.sessionsCount} session(s) · {job.result.eventsCount} événement(s)
                                 {job.result.status !== 'duplicate' && ` · ${job.result.newEventsCount} nouveau(x)`}
+                                {job.result.subagents ? ` · ${job.result.subagents} sous-agent(s)` : ''}
                               </p>
                             )}
                             {job.result.warnings && job.result.warnings.length > 0 && (
@@ -317,7 +318,10 @@ function LocalDiscovery({ busy, onImport }: { busy: boolean; onImport: (paths: s
                 <input type="checkbox" className="accent-[#FF7138]" checked={selected.has(f.path)} onChange={() => toggle(f.path)} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm">{f.project}</span>
-                  <span className="block truncate font-mono text-[11px] text-muted">{f.fileName}</span>
+                  <span className="block truncate font-mono text-[11px] text-muted">
+                    {f.fileName}
+                    {f.subagents > 0 && <span className="font-sans"> · {f.subagents} sous-agent{f.subagents > 1 ? 's' : ''}</span>}
+                  </span>
                 </span>
                 <span className="chip shrink-0">{agentLabel(f.agent)}</span>
                 <span className="shrink-0 text-right text-[11px] text-muted">
