@@ -10,6 +10,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 - Adaptateur **Codex CLI** : sessions `rollout-*.jsonl` (messages, commandes avec code de sortie et durée, correctifs `apply_patch`, recherches web, interruptions), détecté automatiquement à l'import.
 - Détection des sessions **Codex** locales (`~/.codex/sessions`, `archived_sessions`, variable `CODEX_HOME`), filtrables par agent, avec décompression des fichiers `.jsonl.zst` à l'import.
 - **Jetons consommés** par session (entrée, sortie, cache, raisonnement), lus dans l'historique de Claude Code et de Codex, sans estimation : fiche de session, exports Markdown, HTML et CSV.
+- **Recherche plein texte SQLite FTS5** (tokeniseur trigram) pour la recherche globale, les commandes et les fichiers : index tenus à jour par triggers, bases existantes indexées à la migration, casse et accents ignorés, saisie toujours traitée comme texte littéral (jamais comme syntaxe FTS5), repli sur LIKE sous 3 caractères.
 - **Sous-agents Claude Code** : transcriptions `subagents/agent-*.jsonl` importées avec leur session, intercalées par horodatage, consigne de l'agent principal distinguée des messages de l'utilisateur, jetons additionnés par source, bouton pour masquer les sous-agents dans la chronologie.
 - Liens vers le profil GitHub et l'adresse de contact de l'auteur dans la barre latérale et le README.
 

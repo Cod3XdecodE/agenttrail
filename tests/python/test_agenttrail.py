@@ -382,6 +382,35 @@ class AgentTrailTest(unittest.TestCase):
         self.assertEqual(self.api.get("/api/search?q=a")["sessions"], [])  # minimum 2 caractères
         self.assertEqual(self.api.get("/api/search?q=%25%25")["sessions"], [])
 
+    def test_24_full_text_search_fts5(self):
+        """Recherche FTS5 : casse et accents ignorés, syntaxe FTS5 jamais interprétée."""
+        from urllib.parse import quote
+        self.api.upload(FIXTURE.read_text())
+        lines = []
+        for l in FIXTURE.read_text().splitlines():
+            try:
+                lines.append(json.loads(l))
+            except ValueError:
+                pass  # ligne volontairement invalide de la fixture
+        lines = [d for d in lines if isinstance(d, dict)]
+        # Recomptage indépendant des commandes Bash contenant « src » (insensible à la casse).
+        expected = sum(
+            1
+            for d in lines
+            for b in (d.get("message", {}).get("content") or [])
+            if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") == "Bash"
+            and "src" in str(b.get("input", {}).get("command", "")).lower()
+        )
+        self.assertGreater(expected, 0)
+        self.assertEqual(self.api.get("/api/commands?q=SRC")["total"], expected)
+        self.assertEqual(
+            len(self.api.get("/api/search?q=" + quote("ECRITURE"))["events"]),
+            len(self.api.get("/api/search?q=" + quote("écriture"))["events"]),
+        )
+        for q in ['"', 'tri" OR "x', "NOT tri", "tri*", "(src", "summary : x", "NEAR(a b)"]:
+            status, _ = self.api.json("GET", "/api/search?q=" + quote(q))
+            self.assertEqual(status, 200, q)
+
     def test_24_analytics_periods(self):
         self.api.upload(FIXTURE.read_text())  # données de mars 2026
         all_ = self.api.get("/api/stats/analytics?period=all")

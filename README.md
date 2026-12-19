@@ -35,7 +35,7 @@ Tout fonctionne **sur votre machine**, sans compte, sans abonnement, sans API pa
 | **Activité des fichiers** | Fichiers créés, modifiés ou supprimés, avec les différences enregistrées par l'agent |
 | **Commandes** | Explorateur des commandes avec résultat, code de sortie, durée, copie et lien vers la session. Les commandes ne sont **jamais exécutées**. |
 | **Analyses** | Sessions les plus actives, fichiers les plus modifiés, commandes fréquentes, erreurs et activité quotidienne, sur 24 h, 7 j, 30 j ou toute la période |
-| **Recherche globale** | `Ctrl K` : sessions, messages, commandes, chemins et événements, classés par catégorie |
+| **Recherche globale** | `Ctrl K` : sessions, messages, commandes, chemins et événements, classés par catégorie. Index plein texte SQLite FTS5 (trigrammes) : fragments de mots, casse et accents ignorés |
 | **Importation** | Glisser-déposer, sélection de fichiers ou détection des sessions locales, avec progression, doublons et avertissements |
 | **Exportation** | JSON, rapport HTML autonome (hors ligne), résumé Markdown, statistiques CSV, avec **masquage des secrets** vérifiable avant export |
 | **Démonstration** | Trois sessions fictives clairement identifiées, à charger ou supprimer en un clic |
@@ -193,7 +193,7 @@ Les contributions sont les bienvenues. Lisez [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Feuille de route
 
-Voir [ROADMAP.md](ROADMAP.md) : adaptateurs Cursor et Aider, recherche plein texte FTS5, suivi des jetons réels, comparaison de sessions, etc.
+Voir [ROADMAP.md](ROADMAP.md) : adaptateurs Cursor et Aider, surveillance des dossiers locaux, comparaison de sessions, etc.
 
 ## Auteur
 
