@@ -11,9 +11,12 @@ Cette feuille de route est indicative. Les priorités évoluent selon les retour
 - [x] Affichage des **jetons réellement consommés** (`usage`) quand l'historique les contient, sans estimation de coût.
 - [x] Surveillance optionnelle du dossier local, pour importer automatiquement les nouvelles sessions.
 
-## Plus tard
+## Version 0.3 (publiée)
 
 - [x] Adaptateur **Aider** (`.aider.chat.history.md`).
+
+## Plus tard
+
 - [ ] Adaptateur **Cursor** (format non documenté : à relever sur de vraies données).
 - [ ] **Comparaison** de deux sessions côte à côte.
 - [ ] Liste virtualisée pour les chronologies de plusieurs dizaines de milliers d'événements.

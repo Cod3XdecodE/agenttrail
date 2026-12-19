@@ -1,6 +1,6 @@
 {
   "name": "agenttrail",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Visualisez, analysez et comprenez les sessions de vos agents de programmation IA. Local, open source et respectueux de votre confidentialité.",
   "license": "MIT",
   "private": true,

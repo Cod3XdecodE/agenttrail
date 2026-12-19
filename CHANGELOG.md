@@ -3,7 +3,7 @@
 Toutes les évolutions notables d'AgentTrail sont consignées ici.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage [SemVer](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [0.3.0] — 2026-12-19
 
 ### Ajouté
 
