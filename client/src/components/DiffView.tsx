@@ -16,10 +16,10 @@ export function DiffView({ diff }: { diff: FileDiff | null }) {
     caption = 'Différences enregistrées par l’agent';
     lines = diff.hunks.flatMap((h) => [{ text: `@@ -${h.oldStart},${h.oldLines} +${h.newStart},${h.newLines} @@`, hunk: true }, ...h.lines.map((text) => ({ text }))]);
   } else if (diff.kind === 'replace') {
-    caption = 'Texte remplacé (paramètres de l’outil Edit)';
+    caption = 'Texte avant / après (paramètres de l’outil)';
     lines = [...diff.oldText.split('\n').map((l) => ({ text: `-${l}` })), ...diff.newText.split('\n').map((l) => ({ text: `+${l}` }))];
   } else {
-    caption = 'Contenu écrit (paramètres de l’outil Write)';
+    caption = 'Contenu écrit (paramètres de l’outil)';
     lines = diff.content.split('\n').map((l) => ({ text: `+${l}` }));
   }
   const max = 600;

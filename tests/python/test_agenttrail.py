@@ -29,6 +29,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "tests" / "fixtures" / "claude-code-sample.jsonl"
+CODEX_FIXTURE = ROOT / "tests" / "fixtures" / "codex-sample.jsonl"
 SERVER = ROOT / "dist" / "server" / "server" / "index.js"
 SECRET = "sk-ant-api03-ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 LOCAL_DIR = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude")) / "projects"
@@ -254,6 +255,72 @@ class AgentTrailTest(unittest.TestCase):
         self.assertEqual(len(self.api.get("/api/sessions")), 1)
 
     # ── Consultation
+
+    def test_14_codex_session_matches_independent_count(self):
+        """Import d'une session Codex CLI, recomptée sans le code d'AgentTrail."""
+        text = CODEX_FIXTURE.read_text()
+        meta, users, calls, exits = None, 0, 0, {}
+        call_ids = {}
+        for line in text.splitlines():
+            try:
+                e = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            p = e["payload"]
+            if e["type"] == "session_meta" and meta is None:
+                meta = p
+            if e["type"] != "response_item":
+                continue
+            if p["type"] == "message" and p["role"] == "user":
+                t = p["content"][0]["text"].strip()
+                if not t.startswith("<") and not t.startswith("# AGENTS.md"):
+                    users += 1
+            if p["type"] in ("function_call", "local_shell_call"):
+                if p["type"] == "local_shell_call":
+                    cmd = " ".join(p["action"]["command"])
+                else:
+                    args = json.loads(p["arguments"])
+                    if p["name"] == "exec_command":
+                        cmd = args["cmd"]
+                    elif p["name"] == "shell_command":
+                        cmd = args["command"]
+                    elif p["name"] == "shell":
+                        argv = args["command"]
+                        cmd = argv[2] if argv[:2] == ["bash", "-lc"] else " ".join(argv)
+                    else:
+                        cmd = None
+                if cmd is not None:
+                    calls += 1
+                    call_ids[p["call_id"]] = cmd
+            if p["type"] == "function_call_output" and p["call_id"] in call_ids:
+                out, cmd = p["output"], call_ids[p["call_id"]]
+                for l in out.splitlines():
+                    for prefix in ("Exit code: ", "Process exited with code "):
+                        if l.startswith(prefix):
+                            exits[cmd] = int(l[len(prefix):])
+                if out.startswith("{"):
+                    exits[cmd] = json.loads(out)["metadata"]["exit_code"]
+        status, r = self.api.upload(text, "rollout-2026-03-02T10-00-00-0199a1b2.jsonl")
+        self.assertEqual(status, 200)
+        self.assertEqual(r["status"], "partial")
+        sessions = self.api.get("/api/sessions")
+        self.assertEqual(len(sessions), 1)
+        s = sessions[0]
+        self.assertEqual(s["id"], "codex:" + meta["id"])
+        self.assertEqual(s["adapter"], "codex")
+        self.assertEqual(s["projectPath"], meta["cwd"])
+        self.assertEqual(s["gitBranch"], meta["git"]["branch"])
+        o = self.api.get("/api/stats/overview")
+        cats = {c["category"]: c["count"] for c in o["categoryBreakdown"]}
+        self.assertEqual(cats["user_message"], users)
+        self.assertEqual(o["commands"], calls)
+        c = self.api.get("/api/commands")
+        got = {x["command"]: x["exitCode"] for x in c["items"] if x["exitCode"] is not None}
+        self.assertEqual(got, exits)
+        self.assertEqual(c["total"], calls)
+        files = self.api.get("/api/files")
+        self.assertEqual(sorted(f["path"] for f in files), [
+            "/home/dev/projet/src/index.js", "/home/dev/projet/src/old.js", "/home/dev/projet/src/tri.js"])
 
     def test_20_session_timeline_and_details(self):
         self.api.upload(FIXTURE.read_text())

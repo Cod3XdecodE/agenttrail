@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openDatabase } from '../../server/db/client';
 import { buildDemoFiles } from '../../server/services/demo';
+import { previewRedactions, toMarkdown, sessionBundle } from '../../server/services/export';
 import { commandKey, periodCutoff, Store } from '../../server/services/store';
 
 const sample = readFileSync(new URL('../fixtures/claude-code-sample.jsonl', import.meta.url), 'utf8');
@@ -126,5 +127,41 @@ describe('utilitaires', () => {
     expect(periodCutoff('24h', now)).toBe('2026-01-09T00:00:00.000Z');
     expect(periodCutoff('7d', now)).toBe('2026-01-03T00:00:00.000Z');
     expect(periodCutoff('all', now)).toBeNull();
+  });
+});
+
+describe('stockage SQLite · sessions Codex CLI', () => {
+  const codex = readFileSync(new URL('../fixtures/codex-sample.jsonl', import.meta.url), 'utf8');
+  const id = 'codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
+
+  it('importe une session Codex à côté d’une session Claude Code', () => {
+    store.importText({ fileName: 'claude.jsonl', text: sample, source: 'upload' });
+    const r = store.importText({ fileName: 'rollout-2026-03-02T10-00-00-0199a1b2.jsonl', text: codex, source: 'upload' });
+    expect(r.status).toBe('partial'); // une ligne invalide
+    expect(r.eventsCount).toBe(25);
+    const s = store.getSession(id)!;
+    expect(s.adapter).toBe('codex');
+    expect(s.model).toBe('gpt-5-codex');
+    expect(s.commandsCount).toBe(5);
+    expect(s.filesCount).toBe(3);
+    expect(s.errorsCount).toBe(3);
+    expect(store.sessionCount()).toBe(2);
+  });
+
+  it('complète une session Codex qui a grandi sans dupliquer les événements', () => {
+    const lines = codex.trim().split('\n');
+    store.importText({ fileName: 'r.jsonl', text: lines.slice(0, 11).join('\n'), source: 'upload' });
+    store.importText({ fileName: 'r.jsonl', text: codex, source: 'upload' });
+    expect(store.listEvents(id)).toHaveLength(25);
+  });
+
+  it('masque la clé présente dans la session à l’export', () => {
+    store.importText({ fileName: 'r.jsonl', text: codex, source: 'upload' });
+    expect(previewRedactions(store, id)!.length).toBeGreaterThan(0);
+    const key = 'Exemple-Fictif-2026';
+    expect(JSON.stringify(store.listEvents(id))).toContain(key); // présente dans les données locales
+    const bundle = sessionBundle(store, id)!;
+    expect(JSON.stringify(bundle)).not.toContain(key);
+    expect(toMarkdown(bundle)).not.toContain(key);
   });
 });

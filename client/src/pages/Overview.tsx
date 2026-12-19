@@ -33,7 +33,7 @@ export function OverviewPage({ onImport }: { onImport: () => void }) {
         <EmptyState
           icon={Layers}
           title="Aucune session pour l’instant"
-          description="Importez un historique Claude Code (.jsonl) ou laissez AgentTrail détecter vos sessions locales. Vous pouvez aussi charger des données de démonstration fictives."
+          description="Importez un historique Claude Code ou Codex CLI (.jsonl) ou laissez AgentTrail détecter vos sessions locales. Vous pouvez aussi charger des données de démonstration fictives."
           action={
             <>
               <button className="btn-primary" onClick={onImport}>
