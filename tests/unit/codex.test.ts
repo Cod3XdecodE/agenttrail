@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { commandFromArgv, injectedContextLabel, parseApplyPatch, parseExecOutput } from '../../server/parsers/codex';
 import { detectAdapter, parseHistory } from '../../server/parsers';
+import { codexThreadIdFromFileName } from '../../server/services/discovery';
 
 const sample = readFileSync(new URL('../fixtures/codex-sample.jsonl', import.meta.url), 'utf8');
 const claudeSample = readFileSync(new URL('../fixtures/claude-code-sample.jsonl', import.meta.url), 'utf8');
@@ -115,5 +116,14 @@ describe('utilitaires Codex', () => {
   it('gère le déplacement de fichier dans un correctif', () => {
     const files = parseApplyPatch('*** Begin Patch\n*** Update File: a.js\n*** Move to: b.js\n@@\n-1\n+2\n*** End Patch');
     expect(files).toEqual([{ path: 'a.js', operation: 'edit', moveTo: 'b.js', diff: { kind: 'replace', oldText: '1', newText: '2' } }]);
+  });
+});
+
+describe('noms de fichiers Codex', () => {
+  it('extrait l’identifiant de session selon la règle de Codex', () => {
+    const id = '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
+    expect(codexThreadIdFromFileName(`rollout-2026-03-02T10-00-00-${id}.jsonl`)).toBe(id);
+    expect(codexThreadIdFromFileName(`rollout-2026-03-02T10-00-00-${id}_0199a1b2-ffff-7e5f-8a9b-0c1d2e3f4a5b.jsonl.zst`)).toBe(id);
+    expect(codexThreadIdFromFileName('rollout-mauvais-nom.jsonl')).toBeNull();
   });
 });

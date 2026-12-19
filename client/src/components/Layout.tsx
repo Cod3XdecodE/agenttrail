@@ -80,8 +80,11 @@ function DataStatus() {
       {data && (
         <p className="mt-1.5 text-muted">
           {data.sessions} session{data.sessions > 1 ? 's' : ''} · base SQLite locale
-          <br />
-          Sessions Claude Code : {data.localSourceAvailable ? 'détectées' : 'dossier introuvable'}
+          {(data.localSources ?? []).map((src) => (
+            <span key={src.agent} className="block">
+              {src.label} : {src.available ? 'détectées' : 'dossier introuvable'}
+            </span>
+          ))}
         </p>
       )}
     </div>

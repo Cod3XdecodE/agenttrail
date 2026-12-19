@@ -1,7 +1,8 @@
 import { existsSync, promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { AppSettings, DiscoveredFile } from '../../shared/types.js';
+import zlib from 'node:zlib';
+import type { AppSettings, DiscoveredFile, LocalAgent, LocalSource } from '../../shared/types.js';
 
 export class PathError extends Error {}
 
@@ -12,8 +13,52 @@ export function resolveProjectsDir(settings: AppSettings): string {
   return path.join(configDir ? path.resolve(configDir) : path.join(os.homedir(), '.claude'), 'projects');
 }
 
+/**
+ * Dossier des sessions Codex CLI : paramètre, puis CODEX_HOME, puis ~/.codex.
+ * Codex range ses sessions dans `<CODEX_HOME>/sessions/AAAA/MM/JJ/` et les sessions
+ * archivées à plat dans `<CODEX_HOME>/archived_sessions/`.
+ */
+export function resolveCodexSessionsDir(settings: AppSettings): string {
+  if (settings.codexSessionsDir.trim()) return path.resolve(settings.codexSessionsDir.trim());
+  const home = process.env.CODEX_HOME?.trim();
+  return path.join(home ? path.resolve(home) : path.join(os.homedir(), '.codex'), 'sessions');
+}
+
+/** Dossier des sessions Codex archivées, voisin du dossier `sessions`. */
+export function codexArchivedDir(sessionsDir: string): string {
+  return path.join(path.dirname(sessionsDir), 'archived_sessions');
+}
+
 export function localSourceAvailable(dir: string): boolean {
   return existsSync(dir);
+}
+
+export function localSources(settings: AppSettings): LocalSource[] {
+  const claude = resolveProjectsDir(settings);
+  const codex = resolveCodexSessionsDir(settings);
+  return [
+    { agent: 'claude-code', label: 'Claude Code', directory: claude, available: localSourceAvailable(claude) },
+    { agent: 'codex', label: 'Codex CLI', directory: codex, available: localSourceAvailable(codex) || localSourceAvailable(codexArchivedDir(codex)) },
+  ];
+}
+
+/** Racines autorisées pour l'import local, par agent. */
+function allowedRoots(settings: AppSettings): { agent: LocalAgent; root: string }[] {
+  const codex = resolveCodexSessionsDir(settings);
+  return [
+    { agent: 'claude-code', root: resolveProjectsDir(settings) },
+    { agent: 'codex', root: codex },
+    { agent: 'codex', root: codexArchivedDir(codex) },
+  ];
+}
+
+export async function discoverAll(settings: AppSettings, importedIds: Set<string>): Promise<DiscoveredFile[]> {
+  const codex = resolveCodexSessionsDir(settings);
+  const files = [
+    ...(await discoverSessions(resolveProjectsDir(settings), importedIds)),
+    ...(await discoverCodexSessions([codex, codexArchivedDir(codex)], importedIds)),
+  ];
+  return files.sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
 }
 
 export async function discoverSessions(dir: string, importedIds: Set<string>): Promise<DiscoveredFile[]> {
@@ -39,11 +84,13 @@ export async function discoverSessions(dir: string, importedIds: Set<string>): P
         const st = await fs.stat(full);
         out.push({
           path: full,
+          agent: 'claude-code',
           project: decodeProjectName(project),
           fileName: entry.name,
           sizeBytes: st.size,
           modifiedAt: st.mtime.toISOString(),
           imported: importedIds.has(entry.name.replace(/\.jsonl$/, '')),
+          compressed: false,
         });
       } catch {
         /* fichier inaccessible : ignoré */
@@ -58,11 +105,91 @@ function decodeProjectName(name: string): string {
   return name.startsWith('-') ? name.replace(/-/g, '/') : name;
 }
 
+const ROLLOUT_NAME = /^rollout-.+\.jsonl(\.zst)?$/;
+
 /**
- * Vérifie qu'un chemin demandé désigne bien un fichier .jsonl situé dans le dossier autorisé
+ * Identifiant de session contenu dans le nom d'un fichier Codex, selon la règle de Codex :
+ * `rollout-<AAAA-MM-JJThh-mm-ss>-<thread_id>[_<rollout_id>].jsonl[.zst]`.
+ */
+export function codexThreadIdFromFileName(name: string): string | null {
+  const core = name.replace(/\.zst$/, '').replace(/^rollout-/, '').replace(/\.jsonl$/, '');
+  if (core.length < 21 || core[19] !== '-') return null;
+  const id = core.slice(20).split('_')[0]!;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? id : null;
+}
+
+/** Dossier de travail lu dans la première ligne (`session_meta`), sans lire tout le fichier. */
+async function readCodexCwd(file: string): Promise<string | null> {
+  let handle;
+  try {
+    handle = await fs.open(file, 'r');
+    const buf = Buffer.alloc(256 * 1024);
+    const { bytesRead } = await handle.read(buf, 0, buf.length, 0);
+    const text = buf.subarray(0, bytesRead).toString('utf8');
+    const nl = text.indexOf('\n');
+    if (nl === -1) return null;
+    const first: unknown = JSON.parse(text.slice(0, nl));
+    if (typeof first === 'object' && first !== null && (first as { type?: unknown }).type === 'session_meta') {
+      const cwd = (first as { payload?: { cwd?: unknown } }).payload?.cwd;
+      return typeof cwd === 'string' && cwd ? cwd : null;
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    await handle?.close();
+  }
+}
+
+/**
+ * Parcourt les dossiers Codex (`sessions/AAAA/MM/JJ/` et `archived_sessions/`).
+ * Les liens symboliques ne sont jamais suivis et la profondeur est limitée.
+ */
+export async function discoverCodexSessions(dirs: string[], importedIds: Set<string>): Promise<DiscoveredFile[]> {
+  const out: DiscoveredFile[] = [];
+  const walk = async (dir: string, depth: number) => {
+    let entries;
+    try {
+      entries = await fs.readdir(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory() && depth < 3) {
+        await walk(full, depth + 1);
+        continue;
+      }
+      if (!entry.isFile() || !ROLLOUT_NAME.test(entry.name)) continue;
+      try {
+        const st = await fs.stat(full);
+        const compressed = entry.name.endsWith('.zst');
+        const threadId = codexThreadIdFromFileName(entry.name);
+        const cwd = compressed ? null : await readCodexCwd(full);
+        out.push({
+          path: full,
+          agent: 'codex',
+          project: cwd ?? (compressed ? 'Session Codex compressée' : 'Projet inconnu'),
+          fileName: entry.name,
+          sizeBytes: st.size,
+          modifiedAt: st.mtime.toISOString(),
+          imported: threadId !== null && importedIds.has(threadId),
+          compressed,
+        });
+      } catch {
+        /* fichier inaccessible : ignoré */
+      }
+    }
+  };
+  for (const d of dirs) await walk(d, 0);
+  return out.sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
+}
+
+/**
+ * Vérifie qu'un chemin demandé désigne bien un fichier de session situé dans le dossier autorisé
  * (protection contre « ../ », les liens symboliques sortants et les fichiers arbitraires).
  */
-export async function safeResolve(root: string, requested: string, maxBytes: number): Promise<string> {
+export async function safeResolve(root: string, requested: string, maxBytes: number, allowZst = false): Promise<string> {
   if (typeof requested !== 'string' || requested.includes('\0')) throw new PathError('Chemin invalide.');
   const realRoot = await fs.realpath(root).catch(() => {
     throw new PathError('Le dossier des sessions locales est introuvable.');
@@ -75,9 +202,42 @@ export async function safeResolve(root: string, requested: string, maxBytes: num
   if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
     throw new PathError("Accès refusé : le fichier n'est pas dans le dossier des sessions locales.");
   }
-  if (!real.endsWith('.jsonl')) throw new PathError('Seuls les fichiers .jsonl sont acceptés.');
+  if (!real.endsWith('.jsonl') && !(allowZst && real.endsWith('.jsonl.zst'))) {
+    throw new PathError(allowZst ? 'Seuls les fichiers .jsonl et .jsonl.zst sont acceptés.' : 'Seuls les fichiers .jsonl sont acceptés.');
+  }
   const st = await fs.stat(real);
   if (!st.isFile()) throw new PathError("Ce chemin n'est pas un fichier.");
   if (st.size > maxBytes) throw new PathError(`Fichier trop volumineux (limite : ${Math.round(maxBytes / 1048576)} Mo).`);
   return real;
+}
+
+/** Choisit le dossier autorisé qui contient le chemin demandé, puis le vérifie avec `safeResolve`. */
+export async function resolveLocalImport(settings: AppSettings, requested: string, maxBytes: number): Promise<{ agent: LocalAgent; real: string }> {
+  if (typeof requested !== 'string' || requested.includes('\0')) throw new PathError('Chemin invalide.');
+  const roots = allowedRoots(settings);
+  const lexical = roots.find(({ root }) => {
+    const rel = path.relative(root, path.resolve(root, requested));
+    return rel && !rel.startsWith('..') && !path.isAbsolute(rel);
+  });
+  // Chemin relatif ou hors de toute racine : la vérification se fait sur la racine Claude Code.
+  const { agent, root } = lexical ?? roots[0]!;
+  const real = await safeResolve(root, requested, maxBytes, agent === 'codex');
+  return { agent, real };
+}
+
+/** Lit un fichier de session, en décompressant les sessions Codex `.jsonl.zst`. */
+export async function readSessionFile(real: string, maxBytes: number): Promise<string> {
+  if (!real.endsWith('.zst')) return fs.readFile(real, 'utf8');
+  const decompress = (zlib as unknown as { zstdDecompressSync?: (b: Buffer, o?: { maxOutputLength?: number }) => Buffer }).zstdDecompressSync;
+  if (!decompress) {
+    throw new PathError('Cette version de Node.js ne sait pas lire les fichiers .zst : décompressez-le avec « zstd -d » ou utilisez Node.js 22.15 ou plus récent.');
+  }
+  try {
+    return decompress(await fs.readFile(real), { maxOutputLength: maxBytes }).toString('utf8');
+  } catch (err) {
+    if (err instanceof RangeError || (err as { code?: string }).code === 'ERR_BUFFER_TOO_LARGE') {
+      throw new PathError(`Fichier décompressé trop volumineux (limite : ${Math.round(maxBytes / 1048576)} Mo).`);
+    }
+    throw new PathError('Fichier .zst illisible ou corrompu.');
+  }
 }

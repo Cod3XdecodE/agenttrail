@@ -81,15 +81,16 @@ Cette commande lance l'API (port 4317) et l'interface Vite avec rechargement à 
 | `AGENTTRAIL_PORT` | `4317` | Port HTTP (le serveur écoute uniquement sur `127.0.0.1`) |
 | `AGENTTRAIL_DB` | `data/agenttrail.sqlite` | Emplacement de la base SQLite |
 | `CLAUDE_CONFIG_DIR` | `~/.claude` | Dossier de configuration de Claude Code, utilisé pour trouver `projects/` |
+| `CODEX_HOME` | `~/.codex` | Dossier de Codex CLI, utilisé pour trouver `sessions/` et `archived_sessions/` |
 
-Dans l'application, la page **Paramètres** permet de choisir le dossier des sessions Claude Code et la taille maximale d'un import (50 Mo par défaut).
+Dans l'application, la page **Paramètres** permet de choisir les dossiers des sessions Claude Code et Codex CLI, et la taille maximale d'un import (50 Mo par défaut).
 
 ## Utilisation
 
 1. Cliquez sur **Importer des sessions**.
 2. Choisissez une méthode :
    - **Depuis un fichier** : glissez un fichier `.jsonl`. Claude Code les range dans `~/.claude/projects/<projet>/<session>.jsonl`, Codex CLI dans `~/.codex/sessions/AAAA/MM/JJ/rollout-<date>-<id>.jsonl`. Le format est détecté automatiquement.
-   - **Sessions locales** : AgentTrail liste les sessions trouvées sur votre machine. Importez une sélection ou toutes les nouvelles.
+   - **Sessions locales** : AgentTrail liste les sessions Claude Code et Codex CLI trouvées sur votre machine, filtrables par agent. Importez une sélection ou toutes les nouvelles. Les sessions Codex archivées et compressées (`.jsonl.zst`) sont incluses et décompressées à l'import (Node.js 22.15 ou plus récent).
 3. Explorez la **Vue d'ensemble**, ouvrez une session dans la **Chronologie** et dépliez un événement pour voir ses détails.
 4. Exportez une session depuis la chronologie ou la liste des sessions. La fenêtre d'export liste les informations sensibles qui seront masquées.
 
@@ -176,8 +177,7 @@ Pour Playwright, installez un navigateur avec `npx playwright install chromium`,
 - Les différences des outils `MultiEdit` et `NotebookEdit` ne s'affichent que si Claude Code a enregistré un `structuredPatch`.
 - Les blocs de raisonnement (`thinking`) ne sont pas importés.
 - **Codex CLI** :
-  - la détection des sessions locales ne couvre que Claude Code : importez les fichiers Codex par glisser-déposer ;
-  - les sessions compressées (`.jsonl.zst`) doivent d'abord être décompressées avec `zstd -d` ;
+  - un fichier `.jsonl.zst` déposé dans la fenêtre d'import n'est pas accepté : importez-le depuis l'onglet « Sessions locales », ou décompressez-le avec `zstd -d` ;
   - Codex ne dit pas si un outil autre qu'une commande ou un correctif a réussi : son statut reste « inconnu » ;
   - les correctifs `apply_patch` ne contiennent pas de numéros de ligne : la différence s'affiche en « avant / après » ;
   - le titre de session est le premier message de l'utilisateur (Codex enregistre les noms de session dans un fichier séparé, non lu).
@@ -189,7 +189,7 @@ Les contributions sont les bienvenues. Lisez [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Feuille de route
 
-Voir [ROADMAP.md](ROADMAP.md) : adaptateurs Cursor et Aider, détection des sessions Codex locales, recherche plein texte FTS5, suivi des jetons réels, comparaison de sessions, etc.
+Voir [ROADMAP.md](ROADMAP.md) : adaptateurs Cursor et Aider, recherche plein texte FTS5, suivi des jetons réels, comparaison de sessions, etc.
 
 ## Auteur
 

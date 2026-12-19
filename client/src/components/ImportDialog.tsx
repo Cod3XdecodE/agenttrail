@@ -1,10 +1,10 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle, CheckCircle2, Copy as Duplicate, FolderSearch, Loader2, UploadCloud, X, XCircle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import type { AppSettings, DiscoveredFile, ImportRecord } from '../../../shared/types';
+import type { AppSettings, DiscoveryResult, ImportRecord, LocalAgent } from '../../../shared/types';
 import { useApi, useDataVersion } from '../hooks/useApi';
 import { apiSend, uploadFile } from '../lib/api';
-import { fmtBytes, fmtRelative } from '../lib/format';
+import { agentLabel, fmtBytes, fmtRelative } from '../lib/format';
 
 type Result = Pick<ImportRecord, 'fileName' | 'status' | 'error'> & Partial<ImportRecord>;
 
@@ -57,7 +57,7 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
       const i = base + k;
       if (!/\.(jsonl|ndjson|json)$/i.test(file.name)) {
         const error = /\.jsonl\.zst$/i.test(file.name)
-          ? 'Session Codex compressée : décompressez-la d’abord avec « zstd -d », puis importez le fichier .jsonl obtenu.'
+          ? 'Session Codex compressée : importez-la depuis l’onglet « Sessions locales », ou décompressez-la avec « zstd -d ».'
           : 'Extension non prise en charge : un fichier .jsonl est attendu.';
         update(i, { phase: 'terminé', progress: 1, result: { fileName: file.name, status: 'failed', error } });
         continue;
@@ -235,22 +235,31 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
 }
 
 function LocalDiscovery({ busy, onImport }: { busy: boolean; onImport: (paths: string[]) => Promise<void> }) {
-  const { data, loading, error, reload } = useApi<{ directory: string; available: boolean; files: DiscoveredFile[] }>('/discover');
+  const { data, loading, error, reload } = useApi<DiscoveryResult>('/discover');
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [agent, setAgent] = useState<LocalAgent | 'all'>('all');
 
   if (loading) return <div className="flex items-center gap-2 py-8 text-sm text-muted"><Loader2 className="size-4 animate-spin" /> Recherche des sessions locales…</div>;
   if (error) return <p className="text-sm text-red">{error}</p>;
-  if (!data?.available)
+  if (!data) return null;
+
+  const sources = data.sources.filter((src) => src.available);
+  if (sources.length === 0)
     return (
       <div className="rounded-xl border border-line bg-bg-2 p-5 text-sm">
-        <p>Aucun dossier de sessions Claude Code trouvé.</p>
-        <p className="mt-1 text-xs text-muted">
-          Dossier recherché : <code className="font-mono">{data?.directory}</code>. Vous pouvez le modifier dans les Paramètres.
-        </p>
+        <p>Aucun dossier de sessions trouvé.</p>
+        <ul className="mt-1 space-y-0.5 text-xs text-muted">
+          {data.sources.map((src) => (
+            <li key={src.agent}>
+              {src.label} : <code className="font-mono">{src.directory}</code>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-1 text-xs text-muted">Vous pouvez modifier ces dossiers dans les Paramètres.</p>
       </div>
     );
-  if (data.files.length === 0) return <p className="text-sm text-muted">Le dossier {data.directory} ne contient aucune session.</p>;
 
+  const files = data.files.filter((f) => agent === 'all' || f.agent === agent);
   const toggle = (p: string) =>
     setSelected((s) => {
       const n = new Set(s);
@@ -258,13 +267,36 @@ function LocalDiscovery({ busy, onImport }: { busy: boolean; onImport: (paths: s
       else n.add(p);
       return n;
     });
-  const notImported = data.files.filter((f) => !f.imported).map((f) => f.path);
+  const notImported = files.filter((f) => !f.imported).map((f) => f.path);
+  const count = (a: LocalAgent) => data.files.filter((f) => f.agent === a).length;
 
   return (
     <div>
+      <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="Filtrer par agent">
+        <button type="button" className={`chip ${agent === 'all' ? 'chip-active' : ''}`} onClick={() => setAgent('all')}>
+          Toutes ({data.files.length})
+        </button>
+        {data.sources.map((src) => (
+          <button
+            key={src.agent}
+            type="button"
+            className={`chip ${agent === src.agent ? 'chip-active' : ''}`}
+            onClick={() => setAgent(src.agent)}
+            title={src.available ? src.directory : `Dossier introuvable : ${src.directory}`}
+          >
+            {src.label} ({src.available ? count(src.agent) : 'introuvable'})
+          </button>
+        ))}
+      </div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted">
-          {data.files.length} session(s) dans <code className="font-mono">{data.directory}</code>
+          {files.length} session(s) ·{' '}
+          {sources.map((src, i) => (
+            <span key={src.agent}>
+              {i > 0 && ', '}
+              <code className="font-mono">{src.directory}</code>
+            </span>
+          ))}
         </p>
         <div className="flex gap-2">
           <button className="btn" disabled={busy || notImported.length === 0} onClick={() => void onImport(notImported).then(reload)}>
@@ -275,25 +307,30 @@ function LocalDiscovery({ busy, onImport }: { busy: boolean; onImport: (paths: s
           </button>
         </div>
       </div>
-      <ul className="max-h-72 space-y-1 overflow-y-auto pr-1">
-        {data.files.map((f) => (
-          <li key={f.path}>
-            <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-transparent px-2.5 py-2 hover:border-line hover:bg-bg-2">
-              <input type="checkbox" className="accent-[#FF7138]" checked={selected.has(f.path)} onChange={() => toggle(f.path)} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm">{f.project}</span>
-                <span className="block truncate font-mono text-[11px] text-muted">{f.fileName}</span>
-              </span>
-              <span className="shrink-0 text-right text-[11px] text-muted">
-                {fmtBytes(f.sizeBytes)}
-                <br />
-                {fmtRelative(f.modifiedAt)}
-              </span>
-              {f.imported && <span className="chip shrink-0">déjà importée</span>}
-            </label>
-          </li>
-        ))}
-      </ul>
+      {files.length === 0 ? (
+        <p className="text-sm text-muted">Aucune session pour cet agent.</p>
+      ) : (
+        <ul className="max-h-72 space-y-1 overflow-y-auto pr-1">
+          {files.map((f) => (
+            <li key={f.path}>
+              <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-transparent px-2.5 py-2 hover:border-line hover:bg-bg-2">
+                <input type="checkbox" className="accent-[#FF7138]" checked={selected.has(f.path)} onChange={() => toggle(f.path)} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm">{f.project}</span>
+                  <span className="block truncate font-mono text-[11px] text-muted">{f.fileName}</span>
+                </span>
+                <span className="chip shrink-0">{agentLabel(f.agent)}</span>
+                <span className="shrink-0 text-right text-[11px] text-muted">
+                  {fmtBytes(f.sizeBytes)}
+                  <br />
+                  {fmtRelative(f.modifiedAt)}
+                </span>
+                {f.imported && <span className="chip shrink-0">déjà importée</span>}
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

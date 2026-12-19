@@ -5,7 +5,7 @@ Cette feuille de route est indicative. Les priorités évoluent selon les retour
 ## Prochaine version (0.2)
 
 - [x] Adaptateur **Codex CLI** (format JSONL des sessions).
-- [ ] Détection des sessions **Codex** locales (`~/.codex/sessions`) et lecture des fichiers compressés `.jsonl.zst`.
+- [x] Détection des sessions **Codex** locales (`~/.codex/sessions`) et lecture des fichiers compressés `.jsonl.zst`.
 - [ ] Recherche plein texte **SQLite FTS5**, plus rapide sur les gros historiques.
 - [ ] Rattachement automatique des transcriptions de **sous-agents** stockées dans des fichiers séparés.
 - [ ] Affichage des **jetons réellement consommés** (`usage`) quand l'historique les contient, sans estimation de coût.

@@ -29,11 +29,12 @@ export function SettingsPage() {
 
   if (settings.error) return <ErrorState message={settings.error} onRetry={settings.reload} />;
   if (!form) return <Loader />;
+  const codexDefault = health.data?.localSources?.find((src) => src.agent === 'codex')?.directory ?? '~/.codex/sessions';
 
   const save = async () => {
     setMessage(null);
     try {
-      await apiSend('PUT', '/settings', { claudeProjectsDir: form.claudeProjectsDir.trim(), maxImportMb: Number(form.maxImportMb) });
+      await apiSend('PUT', '/settings', { claudeProjectsDir: form.claudeProjectsDir.trim(), codexSessionsDir: form.codexSessionsDir.trim(), maxImportMb: Number(form.maxImportMb) });
       setMessage({ ok: true, text: 'Paramètres enregistrés.' });
       bump();
     } catch (e) {
@@ -65,6 +66,13 @@ export function SettingsPage() {
               <input className="input mt-1.5 font-mono" placeholder={health.data?.localSourcePath ?? '~/.claude/projects'} value={form.claudeProjectsDir} onChange={(e) => setForm({ ...form, claudeProjectsDir: e.target.value })} />
               <span className="mt-1 block text-xs text-muted">
                 Laisser vide pour utiliser l’emplacement par défaut ({health.data?.localSourcePath ?? '~/.claude/projects'}). Seuls les fichiers .jsonl de ce dossier peuvent être importés depuis l’onglet « Sessions locales ».
+              </span>
+            </label>
+            <label className="block">
+              <span className="text-sm">Dossier des sessions Codex CLI</span>
+              <input className="input mt-1.5 font-mono" placeholder={codexDefault} value={form.codexSessionsDir} onChange={(e) => setForm({ ...form, codexSessionsDir: e.target.value })} />
+              <span className="mt-1 block text-xs text-muted">
+                Laisser vide pour utiliser l’emplacement par défaut ({codexDefault}). Le dossier voisin « archived_sessions » est aussi parcouru. Les sessions compressées (.jsonl.zst) sont décompressées à l’import.
               </span>
             </label>
             <label className="block">

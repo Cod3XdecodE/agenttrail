@@ -54,6 +54,7 @@ export function sessionLabel(row: { title?: unknown; external_id?: unknown; id?:
 
 export const DEFAULT_SETTINGS: AppSettings = {
   claudeProjectsDir: '',
+  codexSessionsDir: '',
   maxImportMb: 50,
 };
 
@@ -753,6 +754,7 @@ export class Store {
     const map = new Map(rows.map((r) => [r.key, r.value]));
     return {
       claudeProjectsDir: map.get('claudeProjectsDir') ?? DEFAULT_SETTINGS.claudeProjectsDir,
+      codexSessionsDir: map.get('codexSessionsDir') ?? DEFAULT_SETTINGS.codexSessionsDir,
       maxImportMb: Number(map.get('maxImportMb') ?? DEFAULT_SETTINGS.maxImportMb),
     };
   }

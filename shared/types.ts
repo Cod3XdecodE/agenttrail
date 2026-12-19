@@ -193,8 +193,25 @@ export interface ImportWarning {
   message: string;
 }
 
+export type LocalAgent = 'claude-code' | 'codex';
+
+export interface LocalSource {
+  agent: LocalAgent;
+  label: string;
+  directory: string;
+  available: boolean;
+}
+
+export interface DiscoveryResult {
+  sources: LocalSource[];
+  files: DiscoveredFile[];
+}
+
 export interface DiscoveredFile {
   path: string;
+  agent: LocalAgent;
+  /** Session Codex compressée (.jsonl.zst), décompressée à l'import. */
+  compressed: boolean;
   project: string;
   fileName: string;
   sizeBytes: number;
@@ -211,6 +228,7 @@ export interface RedactionFinding {
 
 export interface AppSettings {
   claudeProjectsDir: string;
+  codexSessionsDir: string;
   maxImportMb: number;
 }
 
@@ -219,8 +237,10 @@ export interface HealthInfo {
   version: string;
   database: boolean;
   sessions: number;
+  /** Sources Claude Code (rétrocompatibilité). */
   localSourceAvailable: boolean;
   localSourcePath: string;
+  localSources: LocalSource[];
 }
 
 export interface ApiError {

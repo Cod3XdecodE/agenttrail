@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../server/app';
@@ -8,6 +9,7 @@ import { openDatabase } from '../../server/db/client';
 import { Store } from '../../server/services/store';
 
 const sample = readFileSync(new URL('../fixtures/claude-code-sample.jsonl', import.meta.url), 'utf8');
+const codexSample = readFileSync(new URL('../fixtures/codex-sample.jsonl', import.meta.url), 'utf8');
 const SECRET = 'sk-ant-api03-ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 
 let store: Store;
@@ -21,7 +23,7 @@ beforeEach(() => {
   mkdirSync(path.join(root, 'projects', '-home-dev-projet'), { recursive: true });
   writeFileSync(path.join(root, 'projects', '-home-dev-projet', 'sess-0001.jsonl'), sample);
   writeFileSync(path.join(root, 'secret.jsonl'), sample);
-  store.saveSettings({ claudeProjectsDir: path.join(root, 'projects') });
+  store.saveSettings({ claudeProjectsDir: path.join(root, 'projects'), codexSessionsDir: path.join(root, 'codex', 'sessions') });
 });
 
 const local = (r: request.Test) => r.set('Host', '127.0.0.1');
@@ -138,5 +140,76 @@ describe('API', () => {
     for (const p of ['/api/commands/run', '/api/exec', '/api/commands/1/execute']) {
       expect((await local(request(app).post(p))).status).toBe(404);
     }
+  });
+});
+
+describe('API · sessions Codex locales', () => {
+  const THREAD = '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
+  const name = `rollout-2026-03-02T10-00-00-${THREAD}.jsonl`;
+  let sessions: string;
+
+  beforeEach(() => {
+    sessions = path.join(root, 'codex', 'sessions');
+    mkdirSync(path.join(sessions, '2026', '03', '02'), { recursive: true });
+    writeFileSync(path.join(sessions, '2026', '03', '02', name), codexSample);
+  });
+
+  it('trouve les sessions rangées par date et lit le projet dans session_meta', async () => {
+    const d = await local(request(app).get('/api/discover'));
+    const codex = d.body.files.filter((f: { agent: string }) => f.agent === 'codex');
+    expect(codex).toHaveLength(1);
+    expect(codex[0]).toMatchObject({ fileName: name, project: '/home/dev/projet', compressed: false, imported: false });
+    expect(d.body.sources.map((s: { agent: string; available: boolean }) => [s.agent, s.available])).toEqual([
+      ['claude-code', true],
+      ['codex', true],
+    ]);
+    const res = await local(request(app).post('/api/discover/import')).send({ paths: [codex[0].path] });
+    expect(res.body[0]).toMatchObject({ status: 'partial', adapter: 'codex' });
+    const again = await local(request(app).get('/api/discover'));
+    expect(again.body.files.find((f: { agent: string }) => f.agent === 'codex').imported).toBe(true);
+    expect((await local(request(app).get('/api/health'))).body.localSources[1]).toMatchObject({ agent: 'codex', available: true });
+  });
+
+  it('décompresse les sessions .jsonl.zst, y compris archivées', async () => {
+    const archived = path.join(root, 'codex', 'archived_sessions');
+    mkdirSync(archived);
+    const other = codexSample.replace(THREAD, '0199a1b2-0000-7e5f-8a9b-0c1d2e3f4a5b');
+    writeFileSync(path.join(archived, 'rollout-2026-01-01T09-00-00-0199a1b2-0000-7e5f-8a9b-0c1d2e3f4a5b.jsonl.zst'), zlib.zstdCompressSync(Buffer.from(other)));
+    const d = await local(request(app).get('/api/discover'));
+    const zst = d.body.files.find((f: { compressed: boolean }) => f.compressed);
+    expect(zst).toMatchObject({ agent: 'codex', project: 'Session Codex compressée' });
+    const res = await local(request(app).post('/api/discover/import')).send({ paths: [zst.path] });
+    expect(res.body[0]).toMatchObject({ status: 'partial', sessionsCount: 1, eventsCount: 25 });
+    expect(res.body[0].fileName).toMatch(/\.jsonl$/);
+    expect(store.getSession('codex:0199a1b2-0000-7e5f-8a9b-0c1d2e3f4a5b')).toBeTruthy();
+  });
+
+  it('refuse une archive qui dépasse la limite une fois décompressée', async () => {
+    store.saveSettings({ maxImportMb: 1 });
+    const big = zlib.zstdCompressSync(Buffer.from(codexSample + 'x'.repeat(2 * 1048576)));
+    const file = path.join(sessions, 'rollout-2026-03-03T10-00-00-0199a1b2-1111-7e5f-8a9b-0c1d2e3f4a5b.jsonl.zst');
+    writeFileSync(file, big);
+    expect(big.length).toBeLessThan(1048576);
+    const res = await local(request(app).post('/api/discover/import')).send({ paths: [file] });
+    expect(res.body[0]).toMatchObject({ status: 'failed' });
+    expect(res.body[0].error).toMatch(/trop volumineux/);
+  });
+
+  it('ignore les liens symboliques et bloque les chemins hors du dossier Codex', async () => {
+    writeFileSync(path.join(root, 'codex', 'rollout-hors.jsonl'), codexSample);
+    writeFileSync(path.join(root, 'codex', 'history.jsonl'), '{}');
+    symlinkSync(path.join(root, 'codex', 'rollout-hors.jsonl'), path.join(sessions, 'rollout-2026-03-04T10-00-00-0199a1b2-2222-7e5f-8a9b-0c1d2e3f4a5b.jsonl'));
+    const d = await local(request(app).get('/api/discover'));
+    expect(d.body.files.filter((f: { agent: string }) => f.agent === 'codex')).toHaveLength(1);
+    const attempts = [
+      path.join(root, 'codex', 'rollout-hors.jsonl'),
+      path.join(root, 'codex', 'history.jsonl'),
+      path.join(sessions, '..', 'rollout-hors.jsonl'),
+      path.join(sessions, 'rollout-2026-03-04T10-00-00-0199a1b2-2222-7e5f-8a9b-0c1d2e3f4a5b.jsonl'),
+      path.join(sessions, '2026'),
+    ];
+    const res = await local(request(app).post('/api/discover/import')).send({ paths: attempts });
+    expect(res.body.map((r: { status: string }) => r.status)).toEqual(attempts.map(() => 'failed'));
+    expect(store.sessionCount()).toBe(0);
   });
 });

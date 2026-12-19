@@ -8,6 +8,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 ### Ajouté
 
 - Adaptateur **Codex CLI** : sessions `rollout-*.jsonl` (messages, commandes avec code de sortie et durée, correctifs `apply_patch`, recherches web, interruptions), détecté automatiquement à l'import.
+- Détection des sessions **Codex** locales (`~/.codex/sessions`, `archived_sessions`, variable `CODEX_HOME`), filtrables par agent, avec décompression des fichiers `.jsonl.zst` à l'import.
 - Liens vers le profil GitHub et l'adresse de contact de l'auteur dans la barre latérale et le README.
 
 ### Modifié
