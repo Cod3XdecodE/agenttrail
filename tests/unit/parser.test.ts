@@ -27,6 +27,11 @@ describe('parseur Claude Code', () => {
     expect(session.endedAt).toBe('2026-03-01T10:01:40.000Z');
   });
 
+  it('additionne les jetons en comptant chaque message une seule fois', () => {
+    // msg_1 apparaît sur 3 lignes avec le même usage : il ne compte qu'une fois.
+    expect(session.tokens).toEqual({ input: 15, output: 27, cacheRead: 300, cacheWrite: 50, reasoning: null });
+  });
+
   it('normalise chaque événement sans en inventer', () => {
     expect(session.events).toHaveLength(24);
     const cats = session.events.map((e) => e.category);

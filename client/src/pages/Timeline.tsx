@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, ChevronDown, ChevronsDownUp, ChevronsUpDown, ChevronUp, Download, GitBranch, History, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { EVENT_CATEGORIES, type EventCategory, type EventRecord, type FileActivityRecord, type SessionSummary } from '../../../shared/types';
+import { EVENT_CATEGORIES, type EventCategory, type EventRecord, type FileActivityRecord, type SessionSummary, type TokenUsage } from '../../../shared/types';
 import { DiffView } from '../components/DiffView';
 import { ExportDialog } from '../components/ExportDialog';
 import { CategoryBadge, CopyButton, EmptyState, ErrorState, Loader, PageHeader, StatusBadge } from '../components/ui';
@@ -261,6 +261,7 @@ function SessionTimeline({ sessionId, targetEvent }: { sessionId: string; target
               </div>
             ))}
           </dl>
+          <TokenBlock tokens={s.tokens} />
           <button className="btn mt-4 w-full" onClick={() => setExportOpen(true)}>
             <Download className="size-4" /> Exporter cette session
           </button>
@@ -373,6 +374,35 @@ function EventDetails({ event: e, files }: { event: EventRecord; files?: FileAct
         n° {e.seq + 1} · {e.timestamp ? new Date(e.timestamp).toLocaleString('fr-FR') : 'horodatage absent'}
         {e.toolUseId ? ` · ${e.toolUseId}` : ''}
       </p>
+    </div>
+  );
+}
+
+/** Jetons enregistrés par l'agent. Aucune estimation et aucun coût. */
+function TokenBlock({ tokens }: { tokens: TokenUsage | null }) {
+  if (!tokens) {
+    return <p className="mt-3 border-t border-line pt-3 text-[11px] text-muted">Jetons : non enregistrés dans cet historique.</p>;
+  }
+  const rows: [string, number | null, string?][] = [
+    ['Entrée', tokens.input, 'Jetons d’entrée hors cache'],
+    ['Sortie', tokens.output],
+    ['Lecture du cache', tokens.cacheRead],
+    ['Écriture du cache', tokens.cacheWrite],
+    ['dont raisonnement', tokens.reasoning, 'Partie de la sortie consacrée au raisonnement (Codex)'],
+  ];
+  return (
+    <div className="mt-3 border-t border-line pt-3">
+      <h3 className="text-xs font-medium">Jetons enregistrés par l’agent</h3>
+      <dl className="mt-2 space-y-1.5 text-xs">
+        {rows
+          .filter(([, v]) => v !== null)
+          .map(([k, v, hint]) => (
+            <div key={k} className="flex justify-between gap-3" title={hint}>
+              <dt className="text-muted">{k}</dt>
+              <dd className="font-mono text-[11px]">{fmtNumber(v as number)}</dd>
+            </div>
+          ))}
+      </dl>
     </div>
   );
 }

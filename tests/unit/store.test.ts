@@ -26,6 +26,7 @@ describe('stockage SQLite', () => {
     expect(r.newEventsCount).toBe(24);
     const s = store.getSession('claude-code:sess-0001')!;
     expect(s.title).toBe('Fonction de tri');
+    expect(s.tokens).toEqual({ input: 15, output: 27, cacheRead: 300, cacheWrite: 50, reasoning: null });
     expect(s.commandsCount).toBe(4);
     expect(s.filesCount).toBe(3);
     expect(s.errorsCount).toBe(3);
@@ -154,6 +155,10 @@ describe('stockage SQLite · sessions Codex CLI', () => {
     store.importText({ fileName: 'r.jsonl', text: lines.slice(0, 11).join('\n'), source: 'upload' });
     store.importText({ fileName: 'r.jsonl', text: codex, source: 'upload' });
     expect(store.listEvents(id)).toHaveLength(25);
+    expect(store.getSession(id)!.tokens?.output).toBe(300);
+    // Réimporter une copie plus ancienne ne fait pas baisser le total connu.
+    store.importText({ fileName: 'ancien.jsonl', text: lines.slice(0, 11).join('\n') + '\n', source: 'upload' });
+    expect(store.getSession(id)!.tokens?.output).toBe(300);
   });
 
   it('masque la clé présente dans la session à l’export', () => {

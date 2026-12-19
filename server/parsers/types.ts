@@ -1,4 +1,4 @@
-import type { EventCategory, EventStatus, FileDiff, FileOperation, ImportWarning } from '../../shared/types.js';
+import type { EventCategory, EventStatus, FileDiff, FileOperation, ImportWarning, TokenUsage } from '../../shared/types.js';
 
 export interface NormalizedEvent {
   id: string;
@@ -49,6 +49,8 @@ export interface NormalizedSession {
   events: NormalizedEvent[];
   files: NormalizedFileActivity[];
   commands: NormalizedCommand[];
+  /** Jetons enregistrés par l'agent ; `null` si l'historique n'en contient pas. */
+  tokens: TokenUsage | null;
 }
 
 export interface ParseStats {

@@ -31,7 +31,7 @@ Tout fonctionne **sur votre machine**, sans compte, sans abonnement, sans API pa
 | --- | --- |
 | **Vue d'ensemble** | Sessions, commandes, fichiers modifiés, erreurs, opérations réussies, durée moyenne, activité récente et 4 graphiques |
 | **Sessions** | Liste filtrable, métadonnées (projet, branche, modèle), suppression, export |
-| **Chronologie** | Tous les événements d'une session : filtres par catégorie, recherche, tri, dépliage, navigation au clavier (`j` / `k`) |
+| **Chronologie** | Tous les événements d'une session : filtres par catégorie, recherche, tri, dépliage, navigation au clavier (`j` / `k`), et **jetons consommés** tels qu'enregistrés par l'agent (entrée, sortie, cache, raisonnement) |
 | **Activité des fichiers** | Fichiers créés, modifiés ou supprimés, avec les différences enregistrées par l'agent |
 | **Commandes** | Explorateur des commandes avec résultat, code de sortie, durée, copie et lien vers la session. Les commandes ne sont **jamais exécutées**. |
 | **Analyses** | Sessions les plus actives, fichiers les plus modifiés, commandes fréquentes, erreurs et activité quotidienne, sur 24 h, 7 j, 30 j ou toute la période |
@@ -128,7 +128,8 @@ Le parseur exploite les champs observés dans de vrais fichiers Claude Code :
 
 - `type` (`user`, `assistant`, `system`, `summary`, `ai-title`, `custom-title`), `sessionId`, `uuid`, `timestamp`, `cwd`, `gitBranch`, `version`, `isSidechain` ;
 - `message.content` : blocs `text`, `tool_use`, `tool_result` (avec `is_error`), `thinking` (ignoré) ;
-- `toolUseResult` : `stdout` / `stderr` pour Bash, `type` (`create` / `update`) et `structuredPatch` pour Write et Edit.
+- `toolUseResult` : `stdout` / `stderr` pour Bash, `type` (`create` / `update`) et `structuredPatch` pour Write et Edit ;
+- `message.usage` des réponses (`input_tokens`, `output_tokens`, `cache_read_input_tokens`, `cache_creation_input_tokens`), compté **une fois par `message.id`** car Claude Code le répète sur chaque ligne d'une même réponse.
 
 Les autres types d'entrée (instantanés, métadonnées internes…) sont ignorés. Une valeur absente reste vide : AgentTrail **n'invente** ni code de sortie, ni durée, ni différence, ni coût.
 
@@ -139,6 +140,7 @@ Le format a été relevé dans le code source officiel de Codex (dépôt `openai
 - `session_meta` : identifiant, dossier de travail, version du CLI, branche Git ; `turn_context` : modèle ;
 - `response_item` : messages `user` / `assistant` (blocs `input_text` / `output_text`), appels `function_call`, `custom_tool_call` et `local_shell_call` avec leurs résultats (`function_call_output`, `custom_tool_call_output`), recherches web ; le raisonnement (`reasoning`) et les messages `developer` sont ignorés ;
 - `event_msg` : `patch_apply_end` (réussite d'un correctif), `exec_command_end`, `turn_aborted` et `error` quand Codex les enregistre ;
+- jetons : dernier total cumulé `token_count.info.total_token_usage`. L'entrée hors cache suit la règle de Codex (`input_tokens − cached_input_tokens`). Le total synthétique que Codex écrit quand la fenêtre de contexte est pleine est ignoré ;
 - commandes : outils `exec_command`, `shell`, `shell_command` et `local_shell_call`. Le code de sortie et la durée sont lus dans l'en-tête que Codex place devant la sortie (`Exit code: N` / `Process exited with code N`, `Wall time: X seconds`) ;
 - fichiers : les correctifs `apply_patch` sont découpés en créations, modifications, suppressions et déplacements ;
 - le contexte injecté automatiquement (instructions `AGENTS.md`, balises comme `<environment_context>`) est classé à part et ne compte pas comme message utilisateur.
@@ -176,6 +178,7 @@ Pour Playwright, installez un navigateur avec `npx playwright install chromium`,
 - Une **suppression de fichier** n'est détectée que pour une commande `rm` simple, sans joker, redirection ni enchaînement.
 - Les différences des outils `MultiEdit` et `NotebookEdit` ne s'affichent que si Claude Code a enregistré un `structuredPatch`.
 - Les blocs de raisonnement (`thinking`) ne sont pas importés.
+- Les **jetons** ne s'affichent que si l'historique les contient. AgentTrail n'estime ni jetons manquants ni coût.
 - **Codex CLI** :
   - un fichier `.jsonl.zst` déposé dans la fenêtre d'import n'est pas accepté : importez-le depuis l'onglet « Sessions locales », ou décompressez-le avec `zstd -d` ;
   - Codex ne dit pas si un outil autre qu'une commande ou un correctif a réussi : son statut reste « inconnu » ;
