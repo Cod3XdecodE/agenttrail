@@ -2,7 +2,7 @@
 
 Cette feuille de route est indicative. Les priorités évoluent selon les retours de la communauté : ouvrez une discussion pour proposer une idée.
 
-## Prochaine version (0.2)
+## Version 0.2 (publiée)
 
 - [x] Adaptateur **Codex CLI** (format JSONL des sessions).
 - [x] Détection des sessions **Codex** locales (`~/.codex/sessions`) et lecture des fichiers compressés `.jsonl.zst`.
