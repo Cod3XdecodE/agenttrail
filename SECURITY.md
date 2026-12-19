@@ -2,7 +2,7 @@
 
 ## Signaler une vulnérabilité
 
-Merci de **ne pas ouvrir d'issue publique** pour une faille de sécurité. Utilisez la fonction **« Report a vulnerability »** (onglet *Security* du dépôt GitHub) pour un signalement privé. Nous accusons réception sous 7 jours.
+Merci de **ne pas ouvrir d'issue publique** pour une faille de sécurité. Utilisez la fonction **« Report a vulnerability »** (onglet *Security* du dépôt GitHub) pour un signalement privé, ou écrivez à [Cod3XdecodE@protonmail.com](mailto:Cod3XdecodE@protonmail.com). Nous accusons réception sous 7 jours.
 
 Merci d'indiquer la version concernée, les étapes de reproduction et l'impact estimé.
 

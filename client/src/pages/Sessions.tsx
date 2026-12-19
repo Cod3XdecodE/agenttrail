@@ -7,7 +7,7 @@ import { EmptyState, ErrorState, Loader, PageHeader } from '../components/ui';
 import { useApi, useDataVersion } from '../hooks/useApi';
 import { useDebounce } from '../hooks/useDebounce';
 import { apiSend, enc } from '../lib/api';
-import { fmtDate, fmtDuration, fmtNumber, sessionName } from '../lib/format';
+import { agentLabel, fmtDate, fmtDuration, fmtNumber, sessionName } from '../lib/format';
 import { Link, timelineUrl } from '../lib/router';
 
 export function SessionsPage({ onImport }: { onImport: () => void }) {
@@ -49,7 +49,7 @@ export function SessionsPage({ onImport }: { onImport: () => void }) {
         <EmptyState
           icon={Layers}
           title={debounced ? 'Aucune session ne correspond' : 'Aucune session importée'}
-          description={debounced ? 'Essayez un autre terme.' : 'Importez un fichier JSONL de Claude Code pour commencer.'}
+          description={debounced ? 'Essayez un autre terme.' : 'Importez un fichier JSONL de Claude Code ou de Codex CLI pour commencer.'}
           action={!debounced && <button className="btn-primary" onClick={onImport}><Upload className="size-4" /> Importer</button>}
         />
       ) : (
@@ -75,6 +75,7 @@ export function SessionsPage({ onImport }: { onImport: () => void }) {
                   )}
                   <span>{fmtDate(s.startedAt)}</span>
                   {s.model && <span>{s.model}</span>}
+                  {agentLabel(s.adapter) && !s.isDemo && <span className="chip">{agentLabel(s.adapter)}</span>}
                 </p>
               </Link>
               <dl className="grid shrink-0 grid-cols-5 gap-4 text-center text-xs">

@@ -56,7 +56,10 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
     for (const [k, file] of files.entries()) {
       const i = base + k;
       if (!/\.(jsonl|ndjson|json)$/i.test(file.name)) {
-        update(i, { phase: 'terminé', progress: 1, result: { fileName: file.name, status: 'failed', error: 'Extension non prise en charge : un fichier .jsonl est attendu.' } });
+        const error = /\.jsonl\.zst$/i.test(file.name)
+          ? 'Session Codex compressée : décompressez-la d’abord avec « zstd -d », puis importez le fichier .jsonl obtenu.'
+          : 'Extension non prise en charge : un fichier .jsonl est attendu.';
+        update(i, { phase: 'terminé', progress: 1, result: { fileName: file.name, status: 'failed', error } });
         continue;
       }
       if (file.size > maxBytes) {
@@ -95,7 +98,7 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
                 <h2 id="import-title" className="text-base font-semibold">
                   Importer des sessions
                 </h2>
-                <p className="text-xs text-muted">Fichiers JSONL de Claude Code · traitement local, rien n’est envoyé sur Internet.</p>
+                <p className="text-xs text-muted">Fichiers JSONL de Claude Code ou de Codex CLI · traitement local, rien n’est envoyé sur Internet.</p>
               </div>
               <button className="btn-ghost" onClick={onClose} disabled={busy} aria-label="Fermer">
                 <X className="size-4" />
@@ -138,7 +141,7 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
                   <div>
                     <p className="text-sm">Glissez-déposez vos fichiers .jsonl ici</p>
                     <p className="mt-1 text-xs text-muted">
-                      Emplacement habituel : <code className="font-mono">~/.claude/projects/&lt;projet&gt;/&lt;session&gt;.jsonl</code> · limite {fmtBytes(maxBytes)} par fichier
+                      Emplacements habituels : <code className="font-mono">~/.claude/projects/&lt;projet&gt;/&lt;session&gt;.jsonl</code> (Claude Code) et <code className="font-mono">~/.codex/sessions/AAAA/MM/JJ/rollout-….jsonl</code> (Codex CLI) · limite {fmtBytes(maxBytes)} par fichier
                     </p>
                   </div>
                   <button className="btn-primary" onClick={() => inputRef.current?.click()} disabled={busy}>

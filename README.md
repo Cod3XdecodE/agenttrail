@@ -19,11 +19,11 @@ Local, open source et respectueux de votre confidentialité.
 
 ## Présentation
 
-AgentTrail transforme les historiques des agents de programmation IA en tableaux de bord interactifs. Il lit les fichiers JSONL que **Claude Code** enregistre localement. Vous voyez alors, événement par événement, ce que l'agent a fait : messages, appels d'outils, commandes shell, fichiers créés ou modifiés, erreurs et corrections.
+AgentTrail transforme les historiques des agents de programmation IA en tableaux de bord interactifs. Il lit les fichiers JSONL que **Claude Code** et **Codex CLI** enregistrent localement. Vous voyez alors, événement par événement, ce que l'agent a fait : messages, appels d'outils, commandes shell, fichiers créés ou modifiés, erreurs et corrections.
 
 Tout fonctionne **sur votre machine**, sans compte, sans abonnement, sans API payante et sans télémétrie.
 
-> AgentTrail prend aujourd'hui en charge Claude Code. Son architecture d'adaptateurs permet d'ajouter d'autres agents, comme Codex ou Cursor (voir la [feuille de route](ROADMAP.md)).
+> AgentTrail prend aujourd'hui en charge Claude Code et Codex CLI. Son architecture d'adaptateurs permet d'ajouter d'autres agents, comme Cursor ou Aider (voir la [feuille de route](ROADMAP.md)).
 
 ## Fonctionnalités
 
@@ -88,7 +88,7 @@ Dans l'application, la page **Paramètres** permet de choisir le dossier des ses
 
 1. Cliquez sur **Importer des sessions**.
 2. Choisissez une méthode :
-   - **Depuis un fichier** : glissez un fichier `.jsonl`. Claude Code les range dans `~/.claude/projects/<projet>/<session>.jsonl`.
+   - **Depuis un fichier** : glissez un fichier `.jsonl`. Claude Code les range dans `~/.claude/projects/<projet>/<session>.jsonl`, Codex CLI dans `~/.codex/sessions/AAAA/MM/JJ/rollout-<date>-<id>.jsonl`. Le format est détecté automatiquement.
    - **Sessions locales** : AgentTrail liste les sessions trouvées sur votre machine. Importez une sélection ou toutes les nouvelles.
 3. Explorez la **Vue d'ensemble**, ouvrez une session dans la **Chronologie** et dépliez un événement pour voir ses détails.
 4. Exportez une session depuis la chronologie ou la liste des sessions. La fenêtre d'export liste les informations sensibles qui seront masquées.
@@ -114,7 +114,7 @@ agenttrail/
     ├── unit/               Vitest : parseur, masquage, SQLite, API, composants
     ├── e2e/                Playwright : parcours complets dans le navigateur
     ├── python/             Validation HTTP de bout en bout (bibliothèque standard)
-    └── fixtures/           Historique Claude Code synthétique
+    └── fixtures/           Historiques Claude Code et Codex synthétiques
 ```
 
 **Chaîne de traitement :** fichier JSONL → détection de l'adaptateur → analyse ligne par ligne (validation Zod) → événements normalisés (10 catégories) → enregistrement transactionnel dans SQLite (identifiants stables, déduplication) → requêtes agrégées → interface.
@@ -130,6 +130,17 @@ Le parseur exploite les champs observés dans de vrais fichiers Claude Code :
 - `toolUseResult` : `stdout` / `stderr` pour Bash, `type` (`create` / `update`) et `structuredPatch` pour Write et Edit.
 
 Les autres types d'entrée (instantanés, métadonnées internes…) sont ignorés. Une valeur absente reste vide : AgentTrail **n'invente** ni code de sortie, ni durée, ni différence, ni coût.
+
+### Format Codex CLI pris en charge
+
+Le format a été relevé dans le code source officiel de Codex (dépôt `openai/codex`, crates `history`, `protocol` et `rollout`). Chaque ligne est un objet `{ "timestamp", "type", "payload" }` :
+
+- `session_meta` : identifiant, dossier de travail, version du CLI, branche Git ; `turn_context` : modèle ;
+- `response_item` : messages `user` / `assistant` (blocs `input_text` / `output_text`), appels `function_call`, `custom_tool_call` et `local_shell_call` avec leurs résultats (`function_call_output`, `custom_tool_call_output`), recherches web ; le raisonnement (`reasoning`) et les messages `developer` sont ignorés ;
+- `event_msg` : `patch_apply_end` (réussite d'un correctif), `exec_command_end`, `turn_aborted` et `error` quand Codex les enregistre ;
+- commandes : outils `exec_command`, `shell`, `shell_command` et `local_shell_call`. Le code de sortie et la durée sont lus dans l'en-tête que Codex place devant la sortie (`Exit code: N` / `Process exited with code N`, `Wall time: X seconds`) ;
+- fichiers : les correctifs `apply_patch` sont découpés en créations, modifications, suppressions et déplacements ;
+- le contexte injecté automatiquement (instructions `AGENTS.md`, balises comme `<environment_context>`) est classé à part et ne compte pas comme message utilisateur.
 
 ## Confidentialité
 
@@ -158,12 +169,18 @@ Pour Playwright, installez un navigateur avec `npx playwright install chromium`,
 
 ## Limitations connues
 
-- Seul **Claude Code** est pris en charge pour l'instant.
-- Le **code de sortie** n'apparaît que si Claude Code l'écrit dans le résultat (en cas d'échec : « Exit code N »). Pour une commande réussie, il reste « non communiqué ».
+- Agents pris en charge : **Claude Code** et **Codex CLI**.
+- Claude Code : le **code de sortie** n'apparaît que s'il est écrit dans le résultat (en cas d'échec : « Exit code N »). Pour une commande réussie, il reste « non communiqué ».
 - La **durée d'une commande** est l'écart entre l'appel et le résultat dans l'historique. Elle peut inclure un temps d'attente de validation par l'utilisateur.
 - Une **suppression de fichier** n'est détectée que pour une commande `rm` simple, sans joker, redirection ni enchaînement.
 - Les différences des outils `MultiEdit` et `NotebookEdit` ne s'affichent que si Claude Code a enregistré un `structuredPatch`.
 - Les blocs de raisonnement (`thinking`) ne sont pas importés.
+- **Codex CLI** :
+  - la détection des sessions locales ne couvre que Claude Code : importez les fichiers Codex par glisser-déposer ;
+  - les sessions compressées (`.jsonl.zst`) doivent d'abord être décompressées avec `zstd -d` ;
+  - Codex ne dit pas si un outil autre qu'une commande ou un correctif a réussi : son statut reste « inconnu » ;
+  - les correctifs `apply_patch` ne contiennent pas de numéros de ligne : la différence s'affiche en « avant / après » ;
+  - le titre de session est le premier message de l'utilisateur (Codex enregistre les noms de session dans un fichier séparé, non lu).
 - Les transcriptions de sous-agents stockées dans des fichiers séparés ne sont pas découvertes automatiquement, mais vous pouvez les importer manuellement.
 
 ## Contribuer
@@ -172,7 +189,16 @@ Les contributions sont les bienvenues. Lisez [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Feuille de route
 
-Voir [ROADMAP.md](ROADMAP.md) : adaptateurs Codex et Cursor, recherche plein texte FTS5, suivi des jetons réels, comparaison de sessions, etc.
+Voir [ROADMAP.md](ROADMAP.md) : adaptateurs Cursor et Aider, détection des sessions Codex locales, recherche plein texte FTS5, suivi des jetons réels, comparaison de sessions, etc.
+
+## Auteur
+
+<a href="https://github.com/Cod3XdecodE"><img src="https://github.com/Cod3XdecodE.png" width="64" alt="Avatar GitHub de Cod3XdecodE"></a>
+
+**Cod3XdecodE**
+
+[![GitHub](https://img.shields.io/badge/GitHub-Cod3XdecodE-181717?logo=github)](https://github.com/Cod3XdecodE)
+[![E-mail](https://img.shields.io/badge/E--mail-Cod3XdecodE%40protonmail.com-FF7138?logo=protonmail&logoColor=white)](mailto:Cod3XdecodE@protonmail.com)
 
 ## Licence
 

@@ -3,6 +3,17 @@
 Toutes les évolutions notables d'AgentTrail sont consignées ici.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage [SemVer](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Ajouté
+
+- Adaptateur **Codex CLI** : sessions `rollout-*.jsonl` (messages, commandes avec code de sortie et durée, correctifs `apply_patch`, recherches web, interruptions), détecté automatiquement à l'import.
+- Liens vers le profil GitHub et l'adresse de contact de l'auteur dans la barre latérale et le README.
+
+### Modifié
+
+- Légendes des différences de fichiers rendues indépendantes de l'agent.
+
 ## [0.1.0] — 2026-12-19
 
 ### Ajouté

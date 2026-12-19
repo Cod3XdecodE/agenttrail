@@ -52,5 +52,12 @@ export function shortPath(p: string, keep = 3): string {
 }
 
 export function sessionName(s: { title: string | null; externalId?: string; id?: string }): string {
-  return s.title ?? `Session ${(s.externalId ?? s.id ?? '').replace(/^claude-code:/, '').slice(0, 8)}`;
+  return s.title ?? `Session ${(s.externalId ?? s.id ?? '').replace(/^(claude-code|codex):/, '').slice(0, 8)}`;
+}
+
+const AGENT_LABELS: Record<string, string> = { 'claude-code': 'Claude Code', codex: 'Codex CLI' };
+
+/** Nom lisible de l'agent qui a produit une session. */
+export function agentLabel(adapter: string | null | undefined): string | null {
+  return adapter ? (AGENT_LABELS[adapter] ?? adapter) : null;
 }
