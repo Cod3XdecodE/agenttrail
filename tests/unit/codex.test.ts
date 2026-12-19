@@ -41,7 +41,7 @@ describe('parseur Codex CLI', () => {
     const all = JSON.stringify(session.events);
     expect(all).not.toContain('permissions instructions');
     expect(all).not.toContain('Réflexion');
-    expect(result.stats).toEqual({ lines: 33, parsedEntries: 32, ignoredEntries: 4, invalidLines: 1 });
+    expect(result.stats).toEqual({ lines: 34, parsedEntries: 33, ignoredEntries: 4, invalidLines: 1 });
     expect(result.warnings).toEqual([{ line: 29, message: 'Ligne JSON invalide, ignorée.' }]);
   });
 
@@ -78,6 +78,13 @@ describe('parseur Codex CLI', () => {
     expect(session.files.some((f) => f.path.endsWith('absent.js'))).toBe(false);
     expect(call('call_4').status).toBe('success');
     expect(call('call_5').status).toBe('error');
+  });
+
+  it('reprend le dernier vrai total de jetons, selon la règle de Codex pour le cache', () => {
+    // input_tokens 1000 dont 400 en cache ; le total synthétique final (fenêtre pleine) est ignoré.
+    expect(session.tokens).toEqual({ input: 600, output: 300, cacheRead: 400, cacheWrite: 0, reasoning: 120 });
+    const noTokens = sample.split('\n').filter((l) => !l.includes('"token_count"')).join('\n');
+    expect(parseHistory(noTokens, 'codex').sessions[0]!.tokens).toBeNull();
   });
 
   it('laisse inconnu le statut des outils dont Codex ne donne pas le résultat', () => {

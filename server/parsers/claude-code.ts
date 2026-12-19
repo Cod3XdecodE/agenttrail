@@ -56,6 +56,8 @@ interface SessionState {
   customTitle: string | null;
   summaryTitle: string | null;
   failedFileIndexes: Set<number>;
+  /** `usage` par identifiant de message : Claude Code le répète sur chaque ligne d'une même réponse. */
+  usageByMessage: Map<string, { input: number; output: number; cacheRead: number; cacheWrite: number }>;
 }
 
 function newState(sessionId: string): SessionState {
@@ -73,6 +75,7 @@ function newState(sessionId: string): SessionState {
       events: [],
       files: [],
       commands: [],
+      tokens: null,
     },
     seq: 0,
     toolUses: new Map(),
@@ -82,8 +85,11 @@ function newState(sessionId: string): SessionState {
     customTitle: null,
     summaryTitle: null,
     failedFileIndexes: new Set(),
+    usageByMessage: new Map(),
   };
 }
+
+const tokenCount = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
 
 function blockText(content: unknown): string {
   if (typeof content === 'string') return content;
@@ -232,6 +238,16 @@ export const claudeCodeAdapter: AgentAdapter = {
       if (s.events.length === 0) continue;
       s.title = state.customTitle ?? state.aiTitle ?? state.summaryTitle ?? (state.firstUserText ? oneLine(state.firstUserText, 80) : null);
       s.files = s.files.filter((_, i) => !state.failedFileIndexes.has(i));
+      if (state.usageByMessage.size > 0) {
+        const tot = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: null };
+        for (const u of state.usageByMessage.values()) {
+          tot.input += u.input;
+          tot.output += u.output;
+          tot.cacheRead += u.cacheRead;
+          tot.cacheWrite += u.cacheWrite;
+        }
+        s.tokens = tot;
+      }
       const stamps = s.events.map((e) => e.timestamp).filter((t): t is string => t !== null).sort();
       s.startedAt = stamps[0] ?? null;
       s.endedAt = stamps[stamps.length - 1] ?? null;
@@ -305,6 +321,16 @@ function handleConversationEntry(state: SessionState, entry: Entry, lineNo: numb
   if (entry.type === 'assistant') {
     const model = str(message.model);
     if (model && model !== '<synthetic>') s.model = model;
+    const usage = isRecord(message.usage) ? message.usage : null;
+    const messageId = str(message.id);
+    if (usage && messageId && model !== '<synthetic>') {
+      state.usageByMessage.set(messageId, {
+        input: tokenCount(usage.input_tokens),
+        output: tokenCount(usage.output_tokens),
+        cacheRead: tokenCount(usage.cache_read_input_tokens),
+        cacheWrite: tokenCount(usage.cache_creation_input_tokens),
+      });
+    }
 
     if (entry.isApiErrorMessage === true) {
       const t = blockText(content);

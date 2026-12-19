@@ -189,6 +189,11 @@ export class Store {
         startedAt: s.startedAt,
         endedAt: s.endedAt,
         isDemo,
+        inputTokens: s.tokens?.input ?? null,
+        outputTokens: s.tokens?.output ?? null,
+        cacheReadTokens: s.tokens?.cacheRead ?? null,
+        cacheWriteTokens: s.tokens?.cacheWrite ?? null,
+        reasoningTokens: s.tokens?.reasoning ?? null,
         lastImportId: importId,
         createdAt: now,
         updatedAt: now,
@@ -201,6 +206,12 @@ export class Store {
           gitBranch: sql`coalesce(excluded.git_branch, ${t.sessions.gitBranch})`,
           agentVersion: sql`coalesce(excluded.agent_version, ${t.sessions.agentVersion})`,
           model: sql`coalesce(excluded.model, ${t.sessions.model})`,
+          // Une session ne fait que grandir : on garde le total le plus élevé connu.
+          inputTokens: sql`max(coalesce(excluded.input_tokens, ${t.sessions.inputTokens}), coalesce(${t.sessions.inputTokens}, excluded.input_tokens))`,
+          outputTokens: sql`max(coalesce(excluded.output_tokens, ${t.sessions.outputTokens}), coalesce(${t.sessions.outputTokens}, excluded.output_tokens))`,
+          cacheReadTokens: sql`max(coalesce(excluded.cache_read_tokens, ${t.sessions.cacheReadTokens}), coalesce(${t.sessions.cacheReadTokens}, excluded.cache_read_tokens))`,
+          cacheWriteTokens: sql`max(coalesce(excluded.cache_write_tokens, ${t.sessions.cacheWriteTokens}), coalesce(${t.sessions.cacheWriteTokens}, excluded.cache_write_tokens))`,
+          reasoningTokens: sql`max(coalesce(excluded.reasoning_tokens, ${t.sessions.reasoningTokens}), coalesce(${t.sessions.reasoningTokens}, excluded.reasoning_tokens))`,
           lastImportId: importId,
           updatedAt: now,
         },
@@ -336,6 +347,16 @@ export class Store {
       commandsCount: Number(r.commands_count ?? 0),
       filesCount: Number(r.files_count ?? 0),
       errorsCount: Number(r.errors_count ?? 0),
+      tokens:
+        r.input_tokens === null || r.input_tokens === undefined
+          ? null
+          : {
+              input: Number(r.input_tokens),
+              output: Number(r.output_tokens ?? 0),
+              cacheRead: Number(r.cache_read_tokens ?? 0),
+              cacheWrite: Number(r.cache_write_tokens ?? 0),
+              reasoning: r.reasoning_tokens === null || r.reasoning_tokens === undefined ? null : Number(r.reasoning_tokens),
+            },
     };
   }
 

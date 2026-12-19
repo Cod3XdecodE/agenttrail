@@ -319,6 +319,13 @@ class AgentTrailTest(unittest.TestCase):
         got = {x["command"]: x["exitCode"] for x in c["items"] if x["exitCode"] is not None}
         self.assertEqual(got, exits)
         self.assertEqual(c["total"], calls)
+        # Jetons : dernier total cumulé réel de Codex, entrée hors cache = input − cached.
+        totals = [json.loads(l)["payload"]["info"]["total_token_usage"] for l in text.splitlines()
+                  if '"token_count"' in l and json.loads(l)["payload"].get("info")]
+        real = [x for x in totals if x["input_tokens"] or x["output_tokens"]][-1]
+        self.assertEqual(s["tokens"], {"input": real["input_tokens"] - real["cached_input_tokens"], "output": real["output_tokens"],
+                                       "cacheRead": real["cached_input_tokens"], "cacheWrite": real.get("cache_write_input_tokens", 0),
+                                       "reasoning": real["reasoning_output_tokens"]})
         files = self.api.get("/api/files")
         self.assertEqual(sorted(f["path"] for f in files), [
             "/home/dev/projet/src/index.js", "/home/dev/projet/src/old.js", "/home/dev/projet/src/tri.js"])
@@ -513,6 +520,22 @@ class AgentTrailTest(unittest.TestCase):
         self.assertGreaterEqual(o["commands"], expected_bash)
         self.assertLessEqual(o["commands"] - expected_bash, 20)
         self.assertEqual(o["sessions"], len(expected_sessions))
+        # Jetons : chaque message (message.id) compté une fois, recompté sans AgentTrail.
+        usage = {}
+        for t in texts.values():
+            for line in t.splitlines():
+                try:
+                    e = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                m = e.get("message") if isinstance(e, dict) and e.get("type") == "assistant" else None
+                if isinstance(m, dict) and isinstance(m.get("usage"), dict) and m.get("id") and m.get("model") != "<synthetic>":
+                    usage[(e.get("sessionId"), m["id"])] = m["usage"]
+        expected_out = sum(u.get("output_tokens", 0) for u in usage.values())
+        got_out = sum((x["tokens"] or {}).get("output", 0) for x in self.api.get("/api/sessions"))
+        self.assertGreaterEqual(got_out, expected_out)  # la session en cours peut avoir grandi
+        self.assertLessEqual(got_out - expected_out, 50_000)
+        print(f"\n    Jetons de sortie recomptés : {expected_out} (AgentTrail : {got_out})")
         print(f"\n    Sessions locales réelles : {o['sessions']} session(s), {o['events']} événements, {o['commands']} commandes, {o['filesModified']} fichiers, {o['errors']} erreurs")
 
     # ── Démonstration et suppression

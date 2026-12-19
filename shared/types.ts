@@ -64,6 +64,18 @@ export type FileDiff =
   | { kind: 'replace'; oldText: string; newText: string }
   | { kind: 'content'; content: string };
 
+/**
+ * Jetons consommés, tels que l'agent les a enregistrés (aucune estimation).
+ * `input` exclut les jetons lus depuis le cache. `reasoning` (Codex) est une partie de `output`.
+ */
+export interface TokenUsage {
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+  reasoning: number | null;
+}
+
 export interface SessionSummary {
   id: string;
   externalId: string;
@@ -81,6 +93,7 @@ export interface SessionSummary {
   commandsCount: number;
   filesCount: number;
   errorsCount: number;
+  tokens: TokenUsage | null;
 }
 
 export interface EventRecord {

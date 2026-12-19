@@ -9,6 +9,7 @@ import {
   type FileDiff,
   type RedactionFinding,
   type SessionSummary,
+  type TokenUsage,
 } from '../../shared/types.js';
 
 export interface SessionBundle {
@@ -113,6 +114,7 @@ export function toMarkdown(b: SessionBundle): string {
     ['Commandes', String(s.commandsCount)],
     ['Fichiers', String(s.filesCount)],
     ['Erreurs', String(s.errorsCount)],
+    ...tokenRows(s.tokens),
   ];
   for (const [k, v] of rows) out.push(`| ${k} | ${mdEscape(v)} |`);
   if (s.isDemo) out.push('', '_Session de démonstration : données fictives._');
@@ -215,6 +217,7 @@ details summary{cursor:pointer;color:#929292;font-size:12px}pre{background:#111;
 <div class="grid">
 ${stat('Début', fmtDate(s.startedAt))}${stat('Fin', fmtDate(s.endedAt))}${stat('Durée', formatDuration(s.durationMs))}${stat('Modèle', s.model ?? '—')}
 ${stat('Événements', String(s.eventsCount))}${stat('Commandes', String(s.commandsCount))}${stat('Fichiers', String(s.filesCount))}${stat('Erreurs', String(s.errorsCount))}
+${tokenRows(s.tokens).map(([k, v]) => stat(k, v)).join('')}
 </div>
 <h2>Statistiques</h2>
 ${bars || '<p class="sub">Aucun événement.</p>'}
@@ -238,13 +241,27 @@ function csvCell(value: unknown): string {
   return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
+/** Lignes « jetons » des rapports : uniquement les valeurs enregistrées par l'agent. */
+function tokenRows(tokens: TokenUsage | null): [string, string][] {
+  if (!tokens) return [['Jetons', 'non enregistrés']];
+  const fmt = (n: number) => n.toLocaleString('fr-FR');
+  const rows: [string, string][] = [
+    ['Jetons d’entrée (hors cache)', fmt(tokens.input)],
+    ['Jetons de sortie', fmt(tokens.output)],
+    ['Jetons lus depuis le cache', fmt(tokens.cacheRead)],
+    ['Jetons écrits dans le cache', fmt(tokens.cacheWrite)],
+  ];
+  if (tokens.reasoning !== null) rows.push(['dont raisonnement', fmt(tokens.reasoning)]);
+  return rows;
+}
+
 export function statsCsv(store: Store): string {
   const sessions = redactValue(store.listSessions());
-  const header = ['id', 'titre', 'agent', 'projet', 'branche', 'modele', 'debut', 'fin', 'duree_ms', 'evenements', 'commandes', 'fichiers', 'erreurs', 'demo'];
+  const header = ['id', 'titre', 'agent', 'projet', 'branche', 'modele', 'debut', 'fin', 'duree_ms', 'evenements', 'commandes', 'fichiers', 'erreurs', 'demo', 'jetons_entree', 'jetons_sortie', 'jetons_cache_lecture', 'jetons_cache_ecriture', 'jetons_raisonnement'];
   const lines = [header.join(',')];
   for (const s of sessions) {
     lines.push(
-      [s.id, s.title, s.adapter, s.projectPath, s.gitBranch, s.model, s.startedAt, s.endedAt, s.durationMs, s.eventsCount, s.commandsCount, s.filesCount, s.errorsCount, s.isDemo ? 'oui' : 'non']
+      [s.id, s.title, s.adapter, s.projectPath, s.gitBranch, s.model, s.startedAt, s.endedAt, s.durationMs, s.eventsCount, s.commandsCount, s.filesCount, s.errorsCount, s.isDemo ? 'oui' : 'non', s.tokens?.input, s.tokens?.output, s.tokens?.cacheRead, s.tokens?.cacheWrite, s.tokens?.reasoning]
         .map(csvCell)
         .join(','),
     );

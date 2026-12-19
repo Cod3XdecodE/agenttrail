@@ -260,6 +260,7 @@ export const codexAdapter: AgentAdapter = {
         events: [],
         files: [],
         commands: [],
+        tokens: null,
       },
       seq: 0,
       calls: new Map(),
@@ -625,6 +626,28 @@ function handleEventMsg(state: State, p: Record<string, unknown>, push: PushFn):
         if (ev) ev.status = cmd.isError ? 'error' : 'success';
       }
       if (!cmd.output && typeof p.aggregated_output === 'string') cmd.output = clip(p.aggregated_output, 20_000) || null;
+      return true;
+    }
+    case 'token_count': {
+      // Total cumulé de la session, tel que Codex le tient (`info.total_token_usage`).
+      // Codex peut écrire un total synthétique quand la fenêtre de contexte est pleine
+      // (seul `total_tokens` est renseigné) : il est ignoré, le dernier vrai total est gardé.
+      const info = isRecord(p.info) ? p.info : null;
+      const total = info && isRecord(info.total_token_usage) ? info.total_token_usage : null;
+      if (!total) return false;
+      const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
+      const input = n(total.input_tokens);
+      const output = n(total.output_tokens);
+      if (input === 0 && output === 0) return false;
+      const cached = n(total.cached_input_tokens);
+      s.tokens = {
+        // Règle de Codex (`non_cached_input`) : entrée hors cache = input_tokens − cached_input_tokens.
+        input: Math.max(0, input - cached),
+        output,
+        cacheRead: cached,
+        cacheWrite: n(total.cache_write_input_tokens),
+        reasoning: n(total.reasoning_output_tokens),
+      };
       return true;
     }
     case 'turn_aborted': {
