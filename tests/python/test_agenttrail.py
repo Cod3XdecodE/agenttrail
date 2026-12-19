@@ -153,7 +153,8 @@ class AgentTrailTest(unittest.TestCase):
         cls.tmp.cleanup()
 
     def setUp(self):
-        self.api.json("PUT", "/api/settings", {"claudeProjectsDir": "", "maxImportMb": 50})
+        # Dossier Codex isolé : les vraies sessions Codex de la machine ne faussent pas les tests.
+        self.api.json("PUT", "/api/settings", {"claudeProjectsDir": "", "codexSessionsDir": os.path.join(self.tmp.name, "codex-vide", "sessions"), "maxImportMb": 50})
         self.api.json("DELETE", "/api/data")
 
     # ── Démarrage, sécurité
@@ -444,7 +445,7 @@ class AgentTrailTest(unittest.TestCase):
             self.api.json("PUT", "/api/settings", {"claudeProjectsDir": str(Path(d) / "projects")})
             found = self.api.get("/api/discover")
             # Les liens symboliques ne sont pas proposés par la découverte.
-            self.assertEqual([f["fileName"] for f in found["files"]], ["s.jsonl"])
+            self.assertEqual([f["fileName"] for f in found["files"] if f["agent"] == "claude-code"], ["s.jsonl"])
             evil = ["../hors.jsonl", str(Path(d) / "hors.jsonl"), "/etc/passwd", "../../../../etc/shadow", str(projects / "lien.jsonl"), str(projects)]
             _, res = self.api.json("POST", "/api/discover/import", {"paths": evil})
             self.assertEqual([r["status"] for r in res], ["failed"] * len(evil))
@@ -452,13 +453,44 @@ class AgentTrailTest(unittest.TestCase):
             _, ok = self.api.json("POST", "/api/discover/import", {"paths": [str(projects / "s.jsonl")]})
             self.assertEqual(ok[0]["status"], "partial")
 
+    def test_42_codex_local_discovery(self):
+        """Arborescence Codex (sessions/AAAA/MM/JJ et archived_sessions), liens et chemins hors dossier."""
+        thread = "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d) / "codex"
+            day = home / "sessions" / "2026" / "03" / "02"
+            day.mkdir(parents=True)
+            archived = home / "archived_sessions"
+            archived.mkdir()
+            text = CODEX_FIXTURE.read_text()
+            (day / f"rollout-2026-03-02T10-00-00-{thread}.jsonl").write_text(text)
+            other = "0199a1b2-9999-7e5f-8a9b-0c1d2e3f4a5b"
+            (archived / f"rollout-2026-01-01T09-00-00-{other}.jsonl").write_text(text.replace(thread, other))
+            (home / "history.jsonl").write_text("{}\n")
+            os.symlink(home / "history.jsonl", day / "rollout-2026-03-02T11-00-00-0199a1b2-8888-7e5f-8a9b-0c1d2e3f4a5b.jsonl")
+            self.api.json("PUT", "/api/settings", {"codexSessionsDir": str(home / "sessions")})
+            found = [f for f in self.api.get("/api/discover")["files"] if f["agent"] == "codex"]
+            self.assertEqual(sorted(f["fileName"] for f in found), sorted([
+                f"rollout-2026-01-01T09-00-00-{other}.jsonl", f"rollout-2026-03-02T10-00-00-{thread}.jsonl"]))
+            self.assertTrue(all(f["project"] == "/home/dev/projet" for f in found))
+            evil = [str(home / "history.jsonl"), str(home / "sessions" / ".." / "history.jsonl"),
+                    str(day / "rollout-2026-03-02T11-00-00-0199a1b2-8888-7e5f-8a9b-0c1d2e3f4a5b.jsonl"), "/etc/passwd"]
+            _, res = self.api.json("POST", "/api/discover/import", {"paths": evil})
+            self.assertEqual([r["status"] for r in res], ["failed"] * len(evil))
+            _, ok = self.api.json("POST", "/api/discover/import", {"paths": [f["path"] for f in found]})
+            self.assertEqual([r["status"] for r in ok], ["partial", "partial"])
+            ids = sorted(s["id"] for s in self.api.get("/api/sessions"))
+            self.assertEqual(ids, sorted([f"codex:{thread}", f"codex:{other}"]))
+            again = [f for f in self.api.get("/api/discover")["files"] if f["agent"] == "codex"]
+            self.assertTrue(all(f["imported"] for f in again))
+
     def test_41_real_local_claude_code_sessions(self):
         """Importe les vraies sessions Claude Code de cette machine et recoupe les chiffres."""
         files = sorted(LOCAL_DIR.glob("*/*.jsonl")) if LOCAL_DIR.exists() else []
         if not files:
             self.skipTest(f"Aucune session Claude Code dans {LOCAL_DIR}")
         found = self.api.get("/api/discover")
-        self.assertEqual(len(found["files"]), len(files))
+        self.assertEqual(len([f for f in found["files"] if f["agent"] == "claude-code"]), len(files))
         texts = {str(f): f.read_text(errors="replace") for f in files}
         _, results = self.api.json("POST", "/api/discover/import", {"paths": list(texts)})
         for r in results:

@@ -14,8 +14,8 @@ AgentTrail est un outil **local** qui lit des historiques susceptibles de conten
 | --- | --- |
 | Accès depuis le réseau | Écoute uniquement sur `127.0.0.1` |
 | DNS rebinding / site malveillant | Vérification des en-têtes `Host` et `Origin`, CSP stricte, `X-Frame-Options: DENY` |
-| Lecture de fichiers arbitraires | Import local limité aux `.jsonl` du dossier configuré ; chemins résolus avec `realpath`, `../` et liens sortants refusés |
-| Fichiers volumineux ou malformés | Limite de taille configurable, refus des fichiers binaires, validation Zod ligne par ligne |
+| Lecture de fichiers arbitraires | Import local limité aux `.jsonl` (et `.jsonl.zst` pour Codex) des dossiers configurés ; chemins résolus avec `realpath`, `../` et liens sortants refusés |
+| Fichiers volumineux ou malformés | Limite de taille configurable (appliquée aussi après décompression), refus des fichiers binaires, validation Zod ligne par ligne |
 | Injection HTML / XSS | Rendu React en texte, rapport HTML entièrement échappé, CSP sans script |
 | Injection de formules CSV | Préfixe `'` devant les cellules commençant par `=`, `+`, `-` ou `@` |
 | Exécution de commandes | Aucune route ni code ne lance les commandes importées |

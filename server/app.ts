@@ -5,8 +5,8 @@ import { z } from 'zod';
 import type { Store } from './services/store.js';
 import { buildDemoFiles } from './services/demo.js';
 import { previewRedactions, sessionBundle, statsCsv, toHtml, toMarkdown } from './services/export.js';
-import { discoverSessions, localSourceAvailable, PathError, resolveProjectsDir, safeResolve } from './services/discovery.js';
-import type { HealthInfo } from '../shared/types.js';
+import { discoverAll, localSources, PathError, readSessionFile, resolveLocalImport } from './services/discovery.js';
+import type { DiscoveryResult, HealthInfo } from '../shared/types.js';
 
 export const APP_VERSION = '0.1.0';
 
@@ -25,6 +25,7 @@ const periodSchema = z.enum(['24h', '7d', '30d', 'all']).default('7d');
 const settingsSchema = z
   .object({
     claudeProjectsDir: z.string().max(1024).optional(),
+    codexSessionsDir: z.string().max(1024).optional(),
     maxImportMb: z.number().int().min(1).max(500).optional(),
   })
   .strict();
@@ -99,14 +100,16 @@ export function createApp(store: Store, options: { clientDir?: string } = {}) {
   api.use(express.json({ limit: '1mb' }));
 
   api.get('/health', (_req, res) => {
-    const dir = resolveProjectsDir(store.getSettings());
+    const sources = localSources(store.getSettings());
+    const claude = sources[0]!;
     const info: HealthInfo = {
       ok: true,
       version: APP_VERSION,
       database: true,
       sessions: store.sessionCount(),
-      localSourceAvailable: localSourceAvailable(dir),
-      localSourcePath: dir,
+      localSourceAvailable: claude.available,
+      localSourcePath: claude.directory,
+      localSources: sources,
     };
     res.json(info);
   });
@@ -198,20 +201,22 @@ export function createApp(store: Store, options: { clientDir?: string } = {}) {
   api.get('/imports', (_req, res) => res.json(store.listImports()));
 
   api.get('/discover', async (_req, res) => {
-    const dir = resolveProjectsDir(store.getSettings());
+    const settings = store.getSettings();
     const ids = new Set(store.listSessions().map((s) => s.externalId));
-    res.json({ directory: dir, available: localSourceAvailable(dir), files: await discoverSessions(dir, ids) });
+    const result: DiscoveryResult = { sources: localSources(settings), files: await discoverAll(settings, ids) };
+    res.json(result);
   });
   api.post('/discover/import', async (req, res) => {
     const { paths } = z.object({ paths: z.array(z.string().max(4096)).min(1).max(200) }).parse(req.body);
     const settings = store.getSettings();
-    const root = resolveProjectsDir(settings);
+    const maxBytes = settings.maxImportMb * 1048576;
     const results = [];
     for (const p of paths) {
       try {
-        const real = await safeResolve(root, p, settings.maxImportMb * 1048576);
-        const text = await fs.readFile(real, 'utf8');
-        results.push(store.importText({ fileName: path.basename(real), text, source: 'local' }));
+        const { real } = await resolveLocalImport(settings, p, maxBytes);
+        const text = await readSessionFile(real, maxBytes);
+        if (text.includes('\0')) throw new PathError('Fichier binaire refusé : un fichier texte JSONL est attendu.');
+        results.push(store.importText({ fileName: path.basename(real).replace(/\.zst$/, ''), text, source: 'local' }));
       } catch (err) {
         if (!(err instanceof PathError)) throw err;
         results.push({ fileName: path.basename(p), status: 'failed', error: err.message });

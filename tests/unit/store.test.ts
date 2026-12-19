@@ -111,7 +111,8 @@ describe('stockage SQLite', () => {
 
   it('enregistre les paramètres', () => {
     expect(store.getSettings().maxImportMb).toBe(50);
-    expect(store.saveSettings({ maxImportMb: 10, claudeProjectsDir: '/tmp/x' })).toEqual({ maxImportMb: 10, claudeProjectsDir: '/tmp/x' });
+    expect(store.saveSettings({ maxImportMb: 10, claudeProjectsDir: '/tmp/x' })).toEqual({ maxImportMb: 10, claudeProjectsDir: '/tmp/x', codexSessionsDir: '' });
+    expect(store.saveSettings({ codexSessionsDir: '/tmp/codex' }).codexSessionsDir).toBe('/tmp/codex');
   });
 });
 
