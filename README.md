@@ -180,7 +180,10 @@ Le format a été relevé dans le code source officiel d'Aider (dépôt `Aider-A
 - `# aider chat started at AAAA-MM-JJ HH:MM:SS` ouvre une session (un fichier en contient plusieurs) ; l'heure est locale, sans fuseau ;
 - messages de l'utilisateur : lignes `#### …` terminées par deux espaces ; réponses du modèle : Markdown brut ; messages d'Aider : `> …` terminés par deux espaces ;
 - annonces de démarrage (`Aider v…`, `Model:` / `Main model:`), modifications (`Applied edit to …`, `Creating empty file …`), commits (`Commit <hash> <message>`), commandes (`Running …` pour celles proposées par le modèle, `/run`, `!` et `/test` pour celles de l'utilisateur), confirmations et erreurs connues ;
-- différences : lues dans les blocs `SEARCH/REPLACE` de la réponse du modèle quand un seul bloc concerne le fichier.
+- différences : lues dans les blocs `SEARCH/REPLACE` de la réponse du modèle quand un seul bloc concerne le fichier ;
+- erreurs des fournisseurs de modèles (`litellm.<Nom>Error: …`), avec l'explication qu'Aider écrit à la suite.
+
+Vérifié sur un vrai historique écrit par Aider 0.86.2 (`tests/fixtures/aider-real.chat.history.md`) : démarrages, annonces, commandes `/run`, `!` et `/test`, confirmations et erreurs d'authentification. Les réponses du modèle, les modifications de fichiers et les commits suivent le code source d'Aider mais n'ont pas encore été vérifiés sur une session réelle avec un modèle.
 
 ## Limitations connues
 
@@ -200,6 +203,7 @@ Le format a été relevé dans le code source officiel d'Aider (dépôt `Aider-A
   - seul le démarrage d'une session est daté : les événements n'ont pas d'heure, la session n'a ni fin ni durée ;
   - l'heure de démarrage est lue dans le fuseau de la machine qui exécute AgentTrail ;
   - le code de sortie et la sortie des commandes ne sont pas écrits dans l'historique : leur statut reste « inconnu » ;
+  - Aider recopie sa ligne de commande au démarrage : une clé passée en option (`--api-key …`) se retrouve dans l'historique, donc dans la base locale d'AgentTrail (elle reste masquée dans les exports) ;
   - les jetons du rapport `Tokens:` sont arrondis (« 2.3k ») et parfois estimés par Aider : ils restent visibles dans la chronologie mais ne sont pas comptabilisés ;
   - le chemin du projet n'est pas enregistré dans l'historique : la session s'affiche en « Projet inconnu » (l'onglet « Sessions locales » montre le dossier du fichier) ;
   - l'identifiant d'une session est son heure de démarrage : deux projets démarrés à la même seconde seraient confondus ;
