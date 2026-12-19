@@ -1,0 +1,74 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-bg: #090909;
+  --color-bg-2: #111111;
+  --color-card: #171717;
+  --color-card-hover: #1d1d1d;
+  --color-line: #292929;
+  --color-line-soft: #1f1f1f;
+  --color-fg: #f5f5f5;
+  --color-muted: #929292;
+  --color-red: #ff3434;
+  --color-orange: #ff7138;
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-bg text-fg font-sans antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  ::selection {
+    background: rgb(255 113 56 / 0.35);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #292929 transparent;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-orange);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-line bg-card;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-bg-2 px-3 py-1.5 text-sm text-fg transition-colors hover:bg-card-hover disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium text-white transition-[filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50;
+    background: linear-gradient(135deg, var(--color-red), var(--color-orange));
+  }
+  .btn-ghost {
+    @apply inline-flex items-center gap-2 rounded-lg px-2 py-1 text-sm text-muted transition-colors hover:bg-card hover:text-fg;
+  }
+  .input {
+    @apply w-full rounded-lg border border-line bg-bg-2 px-3 py-1.5 text-sm text-fg placeholder:text-muted/70 focus:border-orange/60 focus:outline-none;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-0.5 text-xs text-muted transition-colors;
+  }
+  .chip-active {
+    @apply border-orange/50 bg-orange/10 text-fg;
+  }
+  .label {
+    @apply text-xs font-medium uppercase tracking-[0.08em] text-muted;
+  }
+  .gradient-text {
+    background: linear-gradient(135deg, var(--color-red), var(--color-orange));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
