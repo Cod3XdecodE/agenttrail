@@ -67,6 +67,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   claudeProjectsDir: '',
   codexSessionsDir: '',
   maxImportMb: 50,
+  watchEnabled: false,
 };
 
 export class Store {
@@ -845,6 +846,7 @@ export class Store {
       claudeProjectsDir: map.get('claudeProjectsDir') ?? DEFAULT_SETTINGS.claudeProjectsDir,
       codexSessionsDir: map.get('codexSessionsDir') ?? DEFAULT_SETTINGS.codexSessionsDir,
       maxImportMb: Number(map.get('maxImportMb') ?? DEFAULT_SETTINGS.maxImportMb),
+      watchEnabled: map.has('watchEnabled') ? map.get('watchEnabled') === 'true' : DEFAULT_SETTINGS.watchEnabled,
     };
   }
 

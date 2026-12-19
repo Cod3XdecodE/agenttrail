@@ -247,6 +247,18 @@ export interface AppSettings {
   claudeProjectsDir: string;
   codexSessionsDir: string;
   maxImportMb: number;
+  /** Import automatique des sessions nouvelles ou modifiées dans les dossiers locaux. */
+  watchEnabled: boolean;
+}
+
+export interface WatchStatus {
+  enabled: boolean;
+  intervalSeconds: number;
+  lastCheckAt: string | null;
+  lastImportAt: string | null;
+  /** Fichiers importés automatiquement depuis le démarrage du serveur. */
+  importedFiles: number;
+  lastError: string | null;
 }
 
 export interface HealthInfo {
@@ -258,6 +270,7 @@ export interface HealthInfo {
   localSourceAvailable: boolean;
   localSourcePath: string;
   localSources: LocalSource[];
+  watch: WatchStatus;
 }
 
 export interface ApiError {

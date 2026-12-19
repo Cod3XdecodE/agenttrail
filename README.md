@@ -82,6 +82,7 @@ Cette commande lance l'API (port 4317) et l'interface Vite avec rechargement à 
 | `AGENTTRAIL_DB` | `data/agenttrail.sqlite` | Emplacement de la base SQLite |
 | `CLAUDE_CONFIG_DIR` | `~/.claude` | Dossier de configuration de Claude Code, utilisé pour trouver `projects/` |
 | `CODEX_HOME` | `~/.codex` | Dossier de Codex CLI, utilisé pour trouver `sessions/` et `archived_sessions/` |
+| `AGENTTRAIL_WATCH_INTERVAL_MS` | `10000` | Intervalle de la surveillance des dossiers, en millisecondes (minimum 200) |
 
 Dans l'application, la page **Paramètres** permet de choisir les dossiers des sessions Claude Code et Codex CLI, et la taille maximale d'un import (50 Mo par défaut).
 
@@ -91,6 +92,7 @@ Dans l'application, la page **Paramètres** permet de choisir les dossiers des s
 2. Choisissez une méthode :
    - **Depuis un fichier** : glissez un fichier `.jsonl`. Claude Code les range dans `~/.claude/projects/<projet>/<session>.jsonl`, Codex CLI dans `~/.codex/sessions/AAAA/MM/JJ/rollout-<date>-<id>.jsonl`. Le format est détecté automatiquement.
    - **Sessions locales** : AgentTrail liste les sessions Claude Code et Codex CLI trouvées sur votre machine, filtrables par agent. Importez une sélection ou toutes les nouvelles. Les sessions Codex archivées et compressées (`.jsonl.zst`) sont incluses et décompressées à l'import (Node.js 22.15 ou plus récent).
+   - **Surveillance (optionnelle)** : dans Paramètres, cochez « Surveiller les dossiers et importer automatiquement ». Toutes les 10 secondes, les sessions nouvelles ou modifiées sont importées, y compris celles en cours d'écriture, qui se complètent au fil de l'eau. Les sessions déjà présentes au moment de l'activation ne sont pas importées en masse : importez-les depuis l'onglet « Sessions locales ». Désactivée par défaut.
 3. Explorez la **Vue d'ensemble**, ouvrez une session dans la **Chronologie** et dépliez un événement pour voir ses détails.
 4. Exportez une session depuis la chronologie ou la liste des sessions. La fenêtre d'export liste les informations sensibles qui seront masquées.
 
@@ -193,7 +195,7 @@ Les contributions sont les bienvenues. Lisez [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Feuille de route
 
-Voir [ROADMAP.md](ROADMAP.md) : adaptateurs Cursor et Aider, surveillance des dossiers locaux, comparaison de sessions, etc.
+Voir [ROADMAP.md](ROADMAP.md) : adaptateurs Cursor et Aider, comparaison de sessions, etc.
 
 ## Auteur
 
