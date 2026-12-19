@@ -9,6 +9,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 - Page **Comparer** : deux sessions côte à côte, même d'agents différents (résumé avec écarts B − A, répartition des événements, commandes avec exécutions, échecs et issues inconnues, fichiers communs ou propres à chaque session, chemins rapprochés relativement au projet). Accessible depuis la navigation et chaque ligne de la liste des sessions. Aucun score ni jugement : seulement les données enregistrées.
 
+### Corrigé
+
+- Test de la limite de taille d'import rendu déterministe (échec aléatoire `BrokenPipeError` sur une machine chargée) ; comportement d'AgentTrail inchangé.
+
 ## [0.3.0] — 2026-12-19
 
 ### Ajouté
