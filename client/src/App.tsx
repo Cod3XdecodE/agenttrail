@@ -5,6 +5,7 @@ import { ImportDialog } from './components/ImportDialog';
 import { DataVersionContext } from './hooks/useApi';
 import { RouterProvider, useRouter } from './lib/router';
 const AnalyticsPage = lazy(() => import('./pages/Analytics').then((m) => ({ default: m.AnalyticsPage })));
+const ComparePage = lazy(() => import('./pages/Compare').then((m) => ({ default: m.ComparePage })));
 const CommandsPage = lazy(() => import('./pages/Commands').then((m) => ({ default: m.CommandsPage })));
 const FilesPage = lazy(() => import('./pages/Files').then((m) => ({ default: m.FilesPage })));
 const OverviewPage = lazy(() => import('./pages/Overview').then((m) => ({ default: m.OverviewPage })));
@@ -23,6 +24,7 @@ function Pages({ onImport }: { onImport: () => void }) {
   else if (path.startsWith('/fichiers')) page = <FilesPage />;
   else if (path.startsWith('/commandes')) page = <CommandsPage />;
   else if (path.startsWith('/analyses')) page = <AnalyticsPage />;
+  else if (path.startsWith('/comparer')) page = <ComparePage />;
   else if (path.startsWith('/parametres')) page = <SettingsPage />;
   else page = <EmptyState title="Page introuvable" description="Cette adresse ne correspond à aucune rubrique." action={<Link to="/" className="btn">Retour à l’accueil</Link>} />;
 

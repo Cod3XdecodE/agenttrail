@@ -3,6 +3,12 @@
 Toutes les évolutions notables d'AgentTrail sont consignées ici.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage [SemVer](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Ajouté
+
+- Page **Comparer** : deux sessions côte à côte, même d'agents différents (résumé avec écarts B − A, répartition des événements, commandes avec exécutions, échecs et issues inconnues, fichiers communs ou propres à chaque session, chemins rapprochés relativement au projet). Accessible depuis la navigation et chaque ligne de la liste des sessions. Aucun score ni jugement : seulement les données enregistrées.
+
 ## [0.3.0] — 2026-12-19
 
 ### Ajouté

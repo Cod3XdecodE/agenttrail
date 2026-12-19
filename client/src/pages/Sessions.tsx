@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Download, FlaskConical, GitBranch, Layers, Search, Trash2, Upload } from 'lucide-react';
+import { Download, FlaskConical, GitBranch, GitCompareArrows, Layers, Search, Trash2, Upload } from 'lucide-react';
 import { useState } from 'react';
 import type { SessionSummary } from '../../../shared/types';
 import { ExportDialog } from '../components/ExportDialog';
@@ -93,6 +93,9 @@ export function SessionsPage({ onImport }: { onImport: () => void }) {
                 ))}
               </dl>
               <div className="flex shrink-0 gap-1">
+                <Link to={`/comparer?a=${encodeURIComponent(s.id)}`} className="btn-ghost" aria-label={`Comparer ${sessionName(s)}`} title="Comparer avec une autre session">
+                  <GitCompareArrows className="size-4" />
+                </Link>
                 <button className="btn-ghost" onClick={() => setExportId(s.id)} aria-label={`Exporter ${sessionName(s)}`} title="Exporter">
                   <Download className="size-4" />
                 </button>

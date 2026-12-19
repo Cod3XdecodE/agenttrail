@@ -532,6 +532,14 @@ export class Store {
     return rows.map((r) => this.toFileActivity(r));
   }
 
+  /** Toutes les commandes d'une session (texte et issue connue), dans l'ordre. */
+  sessionCommandOutcomes(sessionId: string): { command: string; isError: boolean | null }[] {
+    return (this.raw.prepare('select command, is_error from commands where session_id = ? order by timestamp, rowid').all(sessionId) as Row[]).map((r) => ({
+      command: String(r.command),
+      isError: r.is_error === null ? null : Boolean(r.is_error),
+    }));
+  }
+
   sessionFileActivities(sessionId: string): FileActivityRecord[] {
     const rows = this.raw
       .prepare(

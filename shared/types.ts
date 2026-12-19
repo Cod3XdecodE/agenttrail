@@ -96,6 +96,27 @@ export interface SessionSummary {
   tokens: TokenUsage | null;
 }
 
+export interface CommandTally {
+  runs: number;
+  /** Exécutions en échec d'après l'historique. */
+  errors: number;
+  /** Exécutions dont l'issue n'est pas enregistrée. */
+  unknown: number;
+}
+
+/** Comparaison de deux sessions (données enregistrées uniquement, aucun score). */
+export interface SessionComparison {
+  a: SessionSummary;
+  b: SessionSummary;
+  categories: { category: EventCategory; a: number; b: number }[];
+  /** Communes d'abord, puis propres à A, puis propres à B ; tronquée à 500 lignes. */
+  commands: { command: string; a: CommandTally; b: CommandTally }[];
+  commandsTotal: number;
+  /** Chemins relatifs au projet quand c'est possible ; tronquée à 500 lignes. */
+  files: { path: string; a: FileOperation[]; b: FileOperation[] }[];
+  filesTotal: number;
+}
+
 export interface EventRecord {
   id: string;
   sessionId: string;
