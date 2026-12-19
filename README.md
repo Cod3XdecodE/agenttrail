@@ -129,6 +129,7 @@ Le parseur exploite les champs observés dans de vrais fichiers Claude Code :
 - `type` (`user`, `assistant`, `system`, `summary`, `ai-title`, `custom-title`), `sessionId`, `uuid`, `timestamp`, `cwd`, `gitBranch`, `version`, `isSidechain` ;
 - `message.content` : blocs `text`, `tool_use`, `tool_result` (avec `is_error`), `thinking` (ignoré) ;
 - `toolUseResult` : `stdout` / `stderr` pour Bash, `type` (`create` / `update`) et `structuredPatch` pour Write et Edit ;
+- sous-agents : `<projet>/<sessionId>/subagents/agent-<agentId>.jsonl`, dont les lignes portent le `sessionId` parent, `isSidechain` et `agentId`. Leurs événements s'intercalent par horodatage dans la session parente ; leur premier message est la consigne de l'agent principal, pas un message de l'utilisateur ;
 - `message.usage` des réponses (`input_tokens`, `output_tokens`, `cache_read_input_tokens`, `cache_creation_input_tokens`), compté **une fois par `message.id`** car Claude Code le répète sur chaque ligne d'une même réponse.
 
 Les autres types d'entrée (instantanés, métadonnées internes…) sont ignorés. Une valeur absente reste vide : AgentTrail **n'invente** ni code de sortie, ni durée, ni différence, ni coût.
@@ -184,7 +185,7 @@ Pour Playwright, installez un navigateur avec `npx playwright install chromium`,
   - Codex ne dit pas si un outil autre qu'une commande ou un correctif a réussi : son statut reste « inconnu » ;
   - les correctifs `apply_patch` ne contiennent pas de numéros de ligne : la différence s'affiche en « avant / après » ;
   - le titre de session est le premier message de l'utilisateur (Codex enregistre les noms de session dans un fichier séparé, non lu).
-- Les transcriptions de sous-agents stockées dans des fichiers séparés ne sont pas découvertes automatiquement, mais vous pouvez les importer manuellement.
+- Sous-agents Claude Code : importés automatiquement avec leur session depuis l'onglet « Sessions locales ». En glisser-déposer, déposez aussi les fichiers `agent-*.jsonl` : ils se rattachent d'eux-mêmes à leur session. Les sous-agents de Codex (fichiers de session distincts) restent des sessions séparées.
 
 ## Contribuer
 

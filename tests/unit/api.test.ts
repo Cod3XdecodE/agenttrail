@@ -79,6 +79,22 @@ describe('API', () => {
     expect(again.body.files[0].imported).toBe(true);
   });
 
+  it('importe les sous-agents avec leur session, sans suivre les liens', async () => {
+    const sub = readFileSync(new URL('../fixtures/claude-code-subagent.jsonl', import.meta.url), 'utf8');
+    const dir = path.join(root, 'projects', '-home-dev-projet', 'sess-0001', 'subagents');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(path.join(dir, 'agent-a7c1e9.jsonl'), sub);
+    writeFileSync(path.join(dir, 'agent-a7c1e9.meta.json'), '{}');
+    symlinkSync(path.join(root, 'secret.jsonl'), path.join(dir, 'agent-lien.jsonl'));
+    const d = await local(request(app).get('/api/discover'));
+    const f = d.body.files.find((x: { agent: string }) => x.agent === 'claude-code');
+    expect(f.subagents).toBe(1);
+    const res = await local(request(app).post('/api/discover/import')).send({ paths: [f.path] });
+    expect(res.body).toHaveLength(1);
+    expect(res.body[0]).toMatchObject({ status: 'partial', subagents: 1, eventsCount: 24 + 5 });
+    expect(store.listEvents('claude-code:sess-0001').filter((e) => (e.details as { agentId?: string } | null)?.agentId === 'a7c1e9')).toHaveLength(5);
+  });
+
   it('bloque les chemins hors du dossier autorisé', async () => {
     symlinkSync(path.join(root, 'secret.jsonl'), path.join(root, 'projects', 'lien.jsonl'));
     const attempts = ['../secret.jsonl', path.join(root, 'secret.jsonl'), '/etc/passwd', 'lien.jsonl', path.join(root, 'projects', '-home-dev-projet')];

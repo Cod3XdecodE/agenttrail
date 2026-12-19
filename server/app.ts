@@ -5,8 +5,8 @@ import { z } from 'zod';
 import type { Store } from './services/store.js';
 import { buildDemoFiles } from './services/demo.js';
 import { previewRedactions, sessionBundle, statsCsv, toHtml, toMarkdown } from './services/export.js';
-import { discoverAll, localSources, PathError, readSessionFile, resolveLocalImport } from './services/discovery.js';
-import type { DiscoveryResult, HealthInfo } from '../shared/types.js';
+import { claudeSubagentFiles, discoverAll, localSources, PathError, readSessionFile, resolveLocalImport, safeResolve } from './services/discovery.js';
+import type { DiscoveryResult, HealthInfo, ImportRecord } from '../shared/types.js';
 
 export const APP_VERSION = '0.1.0';
 
@@ -213,10 +213,30 @@ export function createApp(store: Store, options: { clientDir?: string } = {}) {
     const results = [];
     for (const p of paths) {
       try {
-        const { real } = await resolveLocalImport(settings, p, maxBytes);
+        const { agent, real } = await resolveLocalImport(settings, p, maxBytes);
         const text = await readSessionFile(real, maxBytes);
         if (text.includes('\0')) throw new PathError('Fichier binaire refusé : un fichier texte JSONL est attendu.');
-        results.push(store.importText({ fileName: path.basename(real).replace(/\.zst$/, ''), text, source: 'local' }));
+        const record: ImportRecord = store.importText({ fileName: path.basename(real).replace(/\.zst$/, ''), text, source: 'local' });
+        // Claude Code : les transcriptions de sous-agents sont importées avec leur session.
+        if (agent === 'claude-code' && record.status !== 'failed') {
+          const root = path.dirname(path.dirname(real));
+          let subagents = 0;
+          for (const sub of await claudeSubagentFiles(real)) {
+            try {
+              const subReal = await safeResolve(root, sub, maxBytes);
+              const r = store.importText({ fileName: path.basename(subReal), text: await fs.readFile(subReal, 'utf8'), source: 'local' });
+              if (r.status === 'failed') continue;
+              subagents++;
+              record.eventsCount += r.eventsCount;
+              record.newEventsCount += r.newEventsCount;
+              if (record.status === 'duplicate' && r.newEventsCount > 0) record.status = 'success';
+            } catch (err) {
+              if (!(err instanceof PathError)) throw err;
+            }
+          }
+          if (subagents) record.subagents = subagents;
+        }
+        results.push(record);
       } catch (err) {
         if (!(err instanceof PathError)) throw err;
         results.push({ fileName: path.basename(p), status: 'failed', error: err.message });

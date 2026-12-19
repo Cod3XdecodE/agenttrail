@@ -65,6 +65,7 @@ function SessionTimeline({ sessionId, targetEvent }: { sessionId: string; target
   const [q, setQ] = useState('');
   const debounced = useDebounce(q.trim().toLowerCase(), 200);
   const [desc, setDesc] = useState(false);
+  const [hideSubagents, setHideSubagents] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [focus, setFocus] = useState<string | null>(targetEvent);
   const [limit, setLimit] = useState(PAGE);
@@ -83,12 +84,15 @@ function SessionTimeline({ sessionId, targetEvent }: { sessionId: string; target
     return c;
   }, [events.data]);
 
+  const sidechainCount = useMemo(() => (events.data ?? []).filter((e) => e.isSidechain).length, [events.data]);
+
   const filtered = useMemo(() => {
     let list = events.data ?? [];
+    if (hideSubagents) list = list.filter((e) => !e.isSidechain);
     if (active.size) list = list.filter((e) => active.has(e.category));
     if (debounced) list = list.filter((e) => e.summary.toLowerCase().includes(debounced) || (e.toolName ?? '').toLowerCase().includes(debounced) || JSON.stringify(e.details ?? '').toLowerCase().includes(debounced));
     return desc ? [...list].reverse() : list;
-  }, [events.data, active, debounced, desc]);
+  }, [events.data, active, debounced, desc, hideSubagents]);
 
   // Ouvrir et faire défiler jusqu'à l'événement ciblé (depuis la recherche ou une autre page).
   useEffect(() => {
@@ -191,6 +195,17 @@ function SessionTimeline({ sessionId, targetEvent }: { sessionId: string; target
             {active.size > 0 && (
               <button className="chip hover:text-fg" onClick={() => setActive(new Set())}>
                 Réinitialiser
+              </button>
+            )}
+            {sidechainCount > 0 && (
+              <button
+                aria-pressed={hideSubagents}
+                className={`chip ${hideSubagents ? 'chip-active' : 'hover:text-fg'}`}
+                onClick={() => setHideSubagents((h) => !h)}
+                title="Événements des sous-agents lancés par l’agent principal"
+              >
+                {hideSubagents ? 'Afficher' : 'Masquer'} les sous-agents
+                <span className="tabular-nums opacity-70">{sidechainCount}</span>
               </button>
             )}
           </div>

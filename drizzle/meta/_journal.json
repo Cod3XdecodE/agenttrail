@@ -15,6 +15,13 @@
       "when": 1797693501044,
       "tag": "0001_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797698726970,
+      "tag": "0002_sous_agents",
+      "breakpoints": true
     }
   ]
 }

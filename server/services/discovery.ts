@@ -91,6 +91,7 @@ export async function discoverSessions(dir: string, importedIds: Set<string>): P
           modifiedAt: st.mtime.toISOString(),
           imported: importedIds.has(entry.name.replace(/\.jsonl$/, '')),
           compressed: false,
+          subagents: (await claudeSubagentFiles(full)).length,
         });
       } catch {
         /* fichier inaccessible : ignoré */
@@ -98,6 +99,29 @@ export async function discoverSessions(dir: string, importedIds: Set<string>): P
     }
   }
   return out.sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
+}
+
+/**
+ * Transcriptions de sous-agents d'une session Claude Code :
+ * `<projet>/<sessionId>/subagents/agent-<agentId>.jsonl`. Les dossiers et fichiers qui sont
+ * des liens symboliques sont ignorés.
+ */
+export async function claudeSubagentFiles(sessionFile: string): Promise<string[]> {
+  const sessionDir = sessionFile.replace(/\.jsonl$/, '');
+  const dir = path.join(sessionDir, 'subagents');
+  try {
+    for (const d of [sessionDir, dir]) {
+      const st = await fs.lstat(d);
+      if (!st.isDirectory()) return [];
+    }
+    const entries = await fs.readdir(dir, { withFileTypes: true });
+    return entries
+      .filter((e) => e.isFile() && /^agent-[\w-]+\.jsonl$/.test(e.name))
+      .map((e) => path.join(dir, e.name))
+      .sort();
+  } catch {
+    return [];
+  }
 }
 
 /** Claude Code encode le chemin du projet en remplaçant « / » par « - ». */
@@ -175,6 +199,7 @@ export async function discoverCodexSessions(dirs: string[], importedIds: Set<str
           modifiedAt: st.mtime.toISOString(),
           imported: threadId !== null && importedIds.has(threadId),
           compressed,
+          subagents: 0,
         });
       } catch {
         /* fichier inaccessible : ignoré */

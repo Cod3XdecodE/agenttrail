@@ -51,6 +51,11 @@ export interface NormalizedSession {
   commands: NormalizedCommand[];
   /** Jetons enregistrés par l'agent ; `null` si l'historique n'en contient pas. */
   tokens: TokenUsage | null;
+  /**
+   * Même total, ventilé par source : `main` pour l'agent principal, l'`agentId` pour chaque
+   * sous-agent. Permet d'additionner des fichiers importés séparément sans double compte.
+   */
+  tokenSources: Record<string, TokenUsage>;
 }
 
 export interface ParseStats {
