@@ -5,6 +5,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+## [0.5.0] — 2026-12-25
+
 ### Ajouté
 
 - **Interface en anglais** : langue du navigateur par défaut, bouton de bascule en bas de la barre latérale. Exports, démonstration et messages du serveur compris. Les bases existantes n'ont pas à être réimportées. La recherche globale porte toujours sur les résumés enregistrés en français (« Modification de… »).
@@ -18,6 +20,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 ### Corrigé
 
 - Les exports contiennent toutes les commandes d'une session : la liste s'arrêtait à 500 sans avertissement.
+- L'interface s'affiche aussi quand AgentTrail est installé dans un dossier caché, comme le cache de `npx`.
 
 ## [0.4.1] — 2026-12-25
 

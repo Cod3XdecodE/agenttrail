@@ -1,6 +1,6 @@
 {
   "name": "agenttrail-local",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "See everything your AI coding agents did. Local dashboard for Claude Code, Codex CLI and Aider sessions. No telemetry.",
   "license": "MIT",
   "repository": {

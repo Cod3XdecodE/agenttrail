@@ -12,7 +12,7 @@ import { FolderWatcher } from './services/watcher.js';
 import type { Lang } from '../shared/i18n.js';
 import type { DiscoveryResult, HealthInfo } from '../shared/types.js';
 
-export const APP_VERSION = '0.4.1';
+export const APP_VERSION = '0.5.0';
 
 class HttpError extends Error {
   constructor(
