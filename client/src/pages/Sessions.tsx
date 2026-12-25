@@ -9,6 +9,7 @@ import { useDebounce } from '../hooks/useDebounce';
 import { apiSend, enc } from '../lib/api';
 import { agentLabel, fmtDate, fmtDuration, fmtNumber, sessionName } from '../lib/format';
 import { Link, timelineUrl } from '../lib/router';
+import { lang, tr } from '../lib/i18n';
 
 export function SessionsPage({ onImport }: { onImport: () => void }) {
   const [q, setQ] = useState('');
@@ -18,7 +19,7 @@ export function SessionsPage({ onImport }: { onImport: () => void }) {
   const { bump } = useDataVersion();
 
   const remove = async (s: SessionSummary) => {
-    if (!window.confirm(`Supprimer la session « ${sessionName(s)} » de la base locale ?\nLe fichier JSONL d’origine n’est pas modifié.`)) return;
+    if (!window.confirm(tr(`Supprimer la session « ${sessionName(s)} » de la base locale ?\nLe fichier JSONL d’origine n’est pas modifié.`, `Delete the session “${sessionName(s)}” from the local database?\nThe original JSONL file is not modified.`))) return;
     await apiSend('DELETE', `/sessions/${enc(s.id)}`);
     bump();
   };
@@ -27,16 +28,16 @@ export function SessionsPage({ onImport }: { onImport: () => void }) {
     <>
       <PageHeader
         title="Sessions"
-        description="Toutes les sessions importées, de la plus récente à la plus ancienne."
+        description={tr('Toutes les sessions importées, de la plus récente à la plus ancienne.', 'All imported sessions, newest first.')}
         actions={
           <>
             <label className="relative">
-              <span className="sr-only">Filtrer les sessions</span>
+              <span className="sr-only">{tr('Filtrer les sessions', 'Filter sessions')}</span>
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" aria-hidden />
-              <input className="input w-60 pl-8" placeholder="Filtrer par titre ou projet…" value={q} onChange={(e) => setQ(e.target.value)} />
+              <input className="input w-60 pl-8" placeholder={tr('Filtrer par titre ou projet…', 'Filter by title or project…')} value={q} onChange={(e) => setQ(e.target.value)} />
             </label>
-            <a className="btn" href="/api/export/stats.csv" download>
-              <Download className="size-4" aria-hidden /> Statistiques CSV
+            <a className="btn" href={`/api/export/stats.csv?lang=${lang}`} download>
+              <Download className="size-4" aria-hidden /> {tr('Statistiques CSV', 'CSV statistics')}
             </a>
           </>
         }
@@ -48,9 +49,9 @@ export function SessionsPage({ onImport }: { onImport: () => void }) {
       ) : !data || data.length === 0 ? (
         <EmptyState
           icon={Layers}
-          title={debounced ? 'Aucune session ne correspond' : 'Aucune session importée'}
-          description={debounced ? 'Essayez un autre terme.' : 'Importez un fichier JSONL de Claude Code ou de Codex CLI pour commencer.'}
-          action={!debounced && <button className="btn-primary" onClick={onImport}><Upload className="size-4" /> Importer</button>}
+          title={debounced ? tr('Aucune session ne correspond', 'No matching session') : tr('Aucune session importée', 'No sessions imported')}
+          description={debounced ? tr('Essayez un autre terme.', 'Try another term.') : tr('Importez un fichier JSONL de Claude Code ou de Codex CLI pour commencer.', 'Import a Claude Code, Codex CLI or Aider history to get started.')}
+          action={!debounced && <button className="btn-primary" onClick={onImport}><Upload className="size-4" /> {tr('Importer', 'Import')}</button>}
         />
       ) : (
         <div className="grid gap-3">
@@ -60,13 +61,13 @@ export function SessionsPage({ onImport }: { onImport: () => void }) {
                 <div className="flex items-center gap-2">
                   {s.isDemo && (
                     <span className="chip border-orange/40 text-orange">
-                      <FlaskConical className="size-3" /> fictive
+                      <FlaskConical className="size-3" /> {tr('fictive', 'fictional')}
                     </span>
                   )}
                   <h2 className="truncate text-sm font-medium group-hover:text-orange">{sessionName(s)}</h2>
                 </div>
                 <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-                  <span className="truncate font-mono">{s.projectPath ?? 'Projet inconnu'}</span>
+                  <span className="truncate font-mono">{s.projectPath ?? tr('Projet inconnu', 'Unknown project')}</span>
                   {s.gitBranch && (
                     <span className="inline-flex items-center gap-1">
                       <GitBranch className="size-3" aria-hidden />
@@ -80,26 +81,26 @@ export function SessionsPage({ onImport }: { onImport: () => void }) {
               </Link>
               <dl className="grid shrink-0 grid-cols-5 gap-4 text-center text-xs">
                 {[
-                  ['Durée', fmtDuration(s.durationMs)],
-                  ['Événements', fmtNumber(s.eventsCount)],
-                  ['Commandes', fmtNumber(s.commandsCount)],
-                  ['Fichiers', fmtNumber(s.filesCount)],
-                  ['Erreurs', fmtNumber(s.errorsCount)],
+                  [tr('Durée', 'Duration'), fmtDuration(s.durationMs)],
+                  [tr('Événements', 'Events'), fmtNumber(s.eventsCount)],
+                  [tr('Commandes', 'Commands'), fmtNumber(s.commandsCount)],
+                  [tr('Fichiers', 'Files'), fmtNumber(s.filesCount)],
+                  [tr('Erreurs', 'Errors'), fmtNumber(s.errorsCount)],
                 ].map(([k, v]) => (
                   <div key={k}>
                     <dt className="text-muted">{k}</dt>
-                    <dd className={`mt-0.5 tabular-nums ${k === 'Erreurs' && s.errorsCount > 0 ? 'text-red' : ''}`}>{v}</dd>
+                    <dd className={`mt-0.5 tabular-nums ${k === tr('Erreurs', 'Errors') && s.errorsCount > 0 ? 'text-red' : ''}`}>{v}</dd>
                   </div>
                 ))}
               </dl>
               <div className="flex shrink-0 gap-1">
-                <Link to={`/comparer?a=${encodeURIComponent(s.id)}`} className="btn-ghost" aria-label={`Comparer ${sessionName(s)}`} title="Comparer avec une autre session">
+                <Link to={`/comparer?a=${encodeURIComponent(s.id)}`} className="btn-ghost" aria-label={`${tr('Comparer', 'Compare')} ${sessionName(s)}`} title={tr('Comparer avec une autre session', 'Compare with another session')}>
                   <GitCompareArrows className="size-4" />
                 </Link>
-                <button className="btn-ghost" onClick={() => setExportId(s.id)} aria-label={`Exporter ${sessionName(s)}`} title="Exporter">
+                <button className="btn-ghost" onClick={() => setExportId(s.id)} aria-label={`${tr('Exporter', 'Export')} ${sessionName(s)}`} title={tr('Exporter', 'Export')}>
                   <Download className="size-4" />
                 </button>
-                <button className="btn-ghost hover:text-red" onClick={() => void remove(s)} aria-label={`Supprimer ${sessionName(s)}`} title="Supprimer">
+                <button className="btn-ghost hover:text-red" onClick={() => void remove(s)} aria-label={`${tr('Supprimer', 'Delete')} ${sessionName(s)}`} title={tr('Supprimer', 'Delete')}>
                   <Trash2 className="size-4" />
                 </button>
               </div>

@@ -188,7 +188,7 @@ class AgentTrailTest(unittest.TestCase):
             status, headers, raw = self.api.request("GET", path)
             self.assertEqual(status, 200, path)
             self.assertIn("text/html", headers.get("Content-Type", ""))
-            self.assertIn(b'<html lang="fr">', raw)
+            self.assertIn(b'<html lang="en">', raw)
         status, _, raw = self.api.request("GET", "/api/inexistant")
         self.assertEqual(status, 404)
         self.assertIn("introuvable", json.loads(raw)["error"])

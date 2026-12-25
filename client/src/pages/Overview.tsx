@@ -7,6 +7,7 @@ import { CHART, CATEGORY_STYLES } from '../lib/categories';
 import { fmtDay, fmtDuration, fmtNumber, fmtRelative } from '../lib/format';
 import { Link, timelineUrl } from '../lib/router';
 import { DemoActions } from './DemoActions';
+import { tr } from '../lib/i18n';
 
 export function OverviewPage({ onImport }: { onImport: () => void }) {
   const { data, loading, error, reload } = useApi<OverviewStats>('/stats/overview');
@@ -29,15 +30,15 @@ export function OverviewPage({ onImport }: { onImport: () => void }) {
   if (data.sessions === 0)
     return (
       <>
-        <PageHeader title="Vue d'ensemble" description="Comprends tout ce que fait ton agent IA." />
+        <PageHeader title={tr("Vue d'ensemble", 'Overview')} description={tr('Comprends tout ce que fait ton agent IA.', 'Understand everything your AI agent does.')} />
         <EmptyState
           icon={Layers}
-          title="Aucune session pour l’instant"
-          description="Importez un historique Claude Code ou Codex CLI (.jsonl) ou laissez AgentTrail détecter vos sessions locales. Vous pouvez aussi charger des données de démonstration fictives."
+          title={tr('Aucune session pour l’instant', 'No sessions yet')}
+          description={tr('Importez un historique Claude Code ou Codex CLI (.jsonl) ou laissez AgentTrail détecter vos sessions locales. Vous pouvez aussi charger des données de démonstration fictives.', 'Import a Claude Code, Codex CLI or Aider history, or let AgentTrail detect your local sessions. You can also load fictional demo data.')}
           action={
             <>
               <button className="btn-primary" onClick={onImport}>
-                <Upload className="size-4" aria-hidden /> Importer des sessions
+                <Upload className="size-4" aria-hidden /> {tr('Importer des sessions', 'Import sessions')}
               </button>
               <DemoActions hasDemo={false} />
             </>
@@ -49,58 +50,58 @@ export function OverviewPage({ onImport }: { onImport: () => void }) {
   return (
     <>
       <PageHeader
-        title="Vue d'ensemble"
-        description="Statistiques calculées à partir des sessions importées dans votre base locale."
+        title={tr("Vue d'ensemble", 'Overview')}
+        description={tr('Statistiques calculées à partir des sessions importées dans votre base locale.', 'Statistics computed from the sessions imported into your local database.')}
         actions={<DemoActions hasDemo={data.hasDemo} />}
       />
 
       {data.hasDemo && (
         <div className="mb-5 flex items-center gap-2 rounded-xl border border-orange/30 bg-orange/5 px-4 py-2.5 text-sm">
           <FlaskConical className="size-4 text-orange" aria-hidden />
-          Des données de démonstration <strong className="font-medium">fictives</strong> sont chargées et incluses dans ces statistiques.
+          <span>{tr('Des données de démonstration', 'Demo data (')}{tr(' ', '')}<strong className="font-medium">{tr('fictives', 'fictional')}</strong>{tr(' sont chargées et incluses dans ces statistiques.', ') is loaded and included in these statistics.')}</span>
         </div>
       )}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <StatCard label="Sessions" value={fmtNumber(data.sessions)} icon={Layers} accent />
-        <StatCard label="Commandes exécutées" value={fmtNumber(data.commands)} icon={TerminalSquare} />
-        <StatCard label="Fichiers modifiés" value={fmtNumber(data.filesModified)} icon={FileCode2} hint="chemins distincts" />
-        <StatCard label="Erreurs" value={fmtNumber(data.errors)} icon={AlertTriangle} />
-        <StatCard label="Opérations réussies" value={fmtNumber(data.successes)} icon={CheckCircle2} />
-        <StatCard label="Durée moyenne" value={fmtDuration(data.avgDurationMs)} icon={Clock} hint="du 1er au dernier événement" />
+        <StatCard label={tr('Commandes exécutées', 'Commands run')} value={fmtNumber(data.commands)} icon={TerminalSquare} />
+        <StatCard label={tr('Fichiers modifiés', 'Files changed')} value={fmtNumber(data.filesModified)} icon={FileCode2} hint={tr('chemins distincts', 'distinct paths')} />
+        <StatCard label={tr('Erreurs', 'Errors')} value={fmtNumber(data.errors)} icon={AlertTriangle} />
+        <StatCard label={tr('Opérations réussies', 'Successful operations')} value={fmtNumber(data.successes)} icon={CheckCircle2} />
+        <StatCard label={tr('Durée moyenne', 'Average duration')} value={fmtDuration(data.avgDurationMs)} icon={Clock} hint={tr('du 1er au dernier événement', 'from first to last event')} />
       </div>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-3">
-        <Card title="Activité des sessions" className="xl:col-span-2">
+        <Card title={tr('Activité des sessions', 'Session activity')} className="xl:col-span-2">
           <DailyAreaChart
             data={data.activityByDay}
             series={[
-              { key: 'events', label: 'Événements', color: CHART.orange },
-              { key: 'sessions', label: 'Sessions actives', color: CHART.red },
+              { key: 'events', label: tr('Événements', 'Events'), color: CHART.orange },
+              { key: 'sessions', label: tr('Sessions actives', 'Active sessions'), color: CHART.red },
             ]}
           />
         </Card>
-        <Card title="Répartition des événements">
+        <Card title={tr('Répartition des événements', 'Event breakdown')}>
           <CategoryDonut data={data.categoryBreakdown} />
         </Card>
-        <Card title="Commandes par session" className="xl:col-span-1">
-          <StackedBarChart data={data.commandsBySession} xKey="label" xFormatter={(l) => (l.length > 14 ? `${l.slice(0, 13)}…` : l)} series={[{ key: 'commands', label: 'Commandes', color: CHART.orange }]} />
+        <Card title={tr('Commandes par session', 'Commands per session')} className="xl:col-span-1">
+          <StackedBarChart data={data.commandsBySession} xKey="label" xFormatter={(l) => (l.length > 14 ? `${l.slice(0, 13)}…` : l)} series={[{ key: 'commands', label: tr('Commandes', 'Commands'), color: CHART.orange }]} />
         </Card>
-        <Card title="Modifications de fichiers" className="xl:col-span-2">
+        <Card title={tr('Modifications de fichiers', 'File changes')} className="xl:col-span-2">
           <StackedBarChart
             data={data.fileChangesByDay}
             xKey="day"
             xFormatter={fmtDay}
             series={[
-              { key: 'create', label: 'Créés', color: CATEGORY_STYLES.file_create.color },
-              { key: 'edit', label: 'Modifiés', color: CATEGORY_STYLES.file_edit.color },
-              { key: 'delete', label: 'Supprimés', color: CATEGORY_STYLES.file_delete.color },
+              { key: 'create', label: tr('Créés', 'Created'), color: CATEGORY_STYLES.file_create.color },
+              { key: 'edit', label: tr('Modifiés', 'Edited'), color: CATEGORY_STYLES.file_edit.color },
+              { key: 'delete', label: tr('Supprimés', 'Deleted'), color: CATEGORY_STYLES.file_delete.color },
             ]}
           />
         </Card>
       </div>
 
-      <Card title="Activité récente" className="mt-4" action={<Link to="/chronologie" className="btn-ghost text-xs">Ouvrir la chronologie</Link>}>
+      <Card title={tr('Activité récente', 'Recent activity')} className="mt-4" action={<Link to="/chronologie" className="btn-ghost text-xs">{tr('Ouvrir la chronologie', 'Open timeline')}</Link>}>
         <ul className="divide-y divide-line-soft">
           {data.recentEvents.map((e) => (
             <li key={e.id}>

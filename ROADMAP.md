@@ -26,7 +26,7 @@ Cette feuille de route est indicative. Les priorités évoluent selon les retour
 - [ ] Règles de masquage personnalisables (motifs propres à une entreprise).
 - [ ] Paquet npm exécutable (`npx agenttrail`) et application de bureau.
 - [ ] Thème clair (en plus du thème sombre).
-- [ ] Interface en anglais, en option.
+- [x] Interface en anglais.
 
 ## Hors périmètre
 

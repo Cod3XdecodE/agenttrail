@@ -2,6 +2,7 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, Res
 import type { EventCategory } from '../../../shared/types';
 import { CATEGORY_STYLES, CHART } from '../lib/categories';
 import { fmtDay, fmtNumber } from '../lib/format';
+import { tr } from '../lib/i18n';
 
 const tooltipStyle = {
   contentStyle: { background: '#111111', border: '1px solid #292929', borderRadius: 10, fontSize: 12, color: '#F5F5F5' },
@@ -18,7 +19,7 @@ const axisProps = {
 } as const;
 
 function NoData() {
-  return <div className="flex h-full items-center justify-center text-sm text-muted">Pas encore de données sur cette période.</div>;
+  return <div className="flex h-full items-center justify-center text-sm text-muted">{tr('Pas encore de données sur cette période.', 'No data for this period yet.')}</div>;
 }
 
 export interface SeriesDef {
@@ -29,7 +30,7 @@ export interface SeriesDef {
 
 export function DailyAreaChart({ data, series, height = 220 }: { data: Record<string, unknown>[]; series: SeriesDef[]; height?: number }) {
   return (
-    <div style={{ height }} role="img" aria-label={`Graphique : ${series.map((s) => s.label).join(', ')} par jour`}>
+    <div style={{ height }} role="img" aria-label={tr(`Graphique : ${series.map((s) => s.label).join(', ')} par jour`, `Chart: ${series.map((s) => s.label).join(', ')} per day`)}>
       {data.length === 0 ? (
         <NoData />
       ) : (
@@ -59,7 +60,7 @@ export function DailyAreaChart({ data, series, height = 220 }: { data: Record<st
 
 export function StackedBarChart({ data, xKey, series, height = 220, xFormatter }: { data: Record<string, unknown>[]; xKey: string; series: SeriesDef[]; height?: number; xFormatter?: (v: string) => string }) {
   return (
-    <div style={{ height }} role="img" aria-label={`Graphique en barres : ${series.map((s) => s.label).join(', ')}`}>
+    <div style={{ height }} role="img" aria-label={`${tr('Graphique en barres :', 'Bar chart:')} ${series.map((s) => s.label).join(', ')}`}>
       {data.length === 0 ? (
         <NoData />
       ) : (
@@ -84,7 +85,7 @@ export function CategoryDonut({ data, height = 220 }: { data: { category: EventC
   if (total === 0) return <div style={{ height }}><NoData /></div>;
   return (
     <div className="grid items-center gap-4 sm:grid-cols-[minmax(0,180px)_1fr]">
-      <div style={{ height: Math.min(height, 180) }} role="img" aria-label="Répartition des événements par catégorie">
+      <div style={{ height: Math.min(height, 180) }} role="img" aria-label={tr('Répartition des événements par catégorie', 'Events by category')}>
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie data={data} dataKey="count" nameKey="category" innerRadius="62%" outerRadius="95%" paddingAngle={1.5} stroke="none" isAnimationActive={false}>
@@ -102,7 +103,7 @@ export function CategoryDonut({ data, height = 220 }: { data: { category: EventC
             <span className="size-2 shrink-0 rounded-full" style={{ background: CATEGORY_STYLES[d.category]?.color }} />
             <span className="flex-1 truncate text-muted">{CATEGORY_STYLES[d.category]?.label ?? d.category}</span>
             <span className="tabular-nums">{fmtNumber(d.count)}</span>
-            <span className="w-10 text-right tabular-nums text-muted">{((d.count / total) * 100).toFixed(0)} %</span>
+            <span className="w-10 text-right tabular-nums text-muted">{((d.count / total) * 100).toFixed(0)}{tr(' %', '%')}</span>
           </li>
         ))}
       </ul>
@@ -111,7 +112,7 @@ export function CategoryDonut({ data, height = 220 }: { data: { category: EventC
 }
 
 /** Classement horizontal (barres CSS, plus lisible que Recharts pour des libellés longs). */
-export function RankList({ items, empty = 'Aucune donnée.', onSelect }: { items: { label: string; value: number; title?: string; mono?: boolean }[]; empty?: string; onSelect?: (index: number) => void }) {
+export function RankList({ items, empty = tr('Aucune donnée.', 'No data.'), onSelect }: { items: { label: string; value: number; title?: string; mono?: boolean }[]; empty?: string; onSelect?: (index: number) => void }) {
   if (items.length === 0) return <p className="py-6 text-center text-sm text-muted">{empty}</p>;
   const max = Math.max(...items.map((i) => i.value), 1);
   return (

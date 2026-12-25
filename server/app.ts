@@ -9,6 +9,7 @@ import { discoverAll, localSources } from './services/discovery.js';
 import { importLocalSession } from './services/local-import.js';
 import { compareSessions } from './services/compare.js';
 import { FolderWatcher } from './services/watcher.js';
+import type { Lang } from '../shared/i18n.js';
 import type { DiscoveryResult, HealthInfo } from '../shared/types.js';
 
 export const APP_VERSION = '0.4.1';
@@ -34,6 +35,8 @@ const settingsSchema = z
     watchEnabled: z.boolean().optional(),
   })
   .strict();
+/** Langue des exports et de la démonstration : `?lang=en`, français par défaut. */
+const langOf = (req: Request): Lang => (req.query.lang === 'en' ? 'en' : 'fr');
 const fileNameSchema = z
   .string()
   .max(255)
@@ -228,9 +231,9 @@ export function createApp(store: Store, options: { clientDir?: string; watcher?:
   });
 
   // ── Démonstration
-  api.post('/demo', (_req, res) => {
+  api.post('/demo', (req, res) => {
     store.deleteDemo();
-    const results = buildDemoFiles().map((f) => store.importText({ fileName: f.fileName, text: f.text, source: 'demo', isDemo: true }));
+    const results = buildDemoFiles(new Date(), langOf(req)).map((f) => store.importText({ fileName: f.fileName, text: f.text, source: 'demo', isDemo: true }));
     res.json({ ok: true, sessions: results.reduce((n, r) => n + r.sessionsCount, 0) });
   });
   api.delete('/demo', (_req, res) => res.json({ ok: true, deleted: store.deleteDemo() }));
@@ -248,9 +251,10 @@ export function createApp(store: Store, options: { clientDir?: string; watcher?:
   });
 
   // ── Exportation (toujours masquée)
-  api.get('/export/stats.csv', (_req, res) => {
-    attachment(res, `agenttrail-statistiques-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv; charset=utf-8');
-    res.send(statsCsv(store));
+  api.get('/export/stats.csv', (req, res) => {
+    const lang = langOf(req);
+    attachment(res, `agenttrail-${lang === 'en' ? 'statistics' : 'statistiques'}-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv; charset=utf-8');
+    res.send(statsCsv(store, lang));
   });
   api.get('/export/:id/preview', (req, res) => {
     const findings = previewRedactions(store, req.params.id);
@@ -259,7 +263,8 @@ export function createApp(store: Store, options: { clientDir?: string; watcher?:
   });
   api.get('/export/:id/:format', (req, res) => {
     const format = z.enum(['json', 'html', 'md']).parse(req.params.format);
-    const bundle = sessionBundle(store, req.params.id);
+    const lang = langOf(req);
+    const bundle = sessionBundle(store, req.params.id, lang);
     if (!bundle) throw new HttpError(404, 'Session introuvable.');
     const base = `agenttrail-${bundle.session.externalId.slice(0, 12)}`;
     if (format === 'json') {
@@ -267,10 +272,10 @@ export function createApp(store: Store, options: { clientDir?: string; watcher?:
       res.send(JSON.stringify(bundle, null, 2));
     } else if (format === 'md') {
       attachment(res, `${base}.md`, 'text/markdown; charset=utf-8');
-      res.send(toMarkdown(bundle));
+      res.send(toMarkdown(bundle, lang));
     } else {
       attachment(res, `${base}.html`, 'text/html; charset=utf-8');
-      res.send(toHtml(bundle));
+      res.send(toHtml(bundle, lang));
     }
   });
 

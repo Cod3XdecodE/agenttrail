@@ -25,7 +25,8 @@ Toutes ces commandes doivent réussir. L'intégration continue GitHub Actions le
 
 ## Règles du projet
 
-- **Langue** : tout texte visible (interface, erreurs, documentation) est rédigé en **français**. Le code garde les conventions anglaises.
+- **Langues** : tout texte visible existe en **français et en anglais**. Dans l'interface, écrivez `tr('texte français', 'English text')` (`client/src/lib/i18n.ts`). Les messages du serveur sont écrits en français et traduits dans `shared/i18n.ts` ; un test échoue si une traduction manque. Le code garde les conventions anglaises.
+- **Languages**: every visible string exists in French and English. English-only contributors are welcome: write the English text and we will add the French one.
 - **Aucune donnée inventée** : si une information n'existe pas dans l'historique (code de sortie, durée, différence, coût), elle reste vide. Le mode démonstration est la seule exception, et ses données sont clairement marquées comme fictives.
 - **Confidentialité d'abord** : pas de télémétrie, pas d'appel réseau sortant, pas d'exécution de commandes importées.
 - **Pas de dépendance superflue** : justifiez tout nouvel ajout dans la PR.
