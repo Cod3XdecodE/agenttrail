@@ -8,6 +8,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 ### Ajouté
 
 - **Interface en anglais** : langue du navigateur par défaut, bouton de bascule en bas de la barre latérale. Exports, démonstration et messages du serveur compris. Les bases existantes n'ont pas à être réimportées. La recherche globale porte toujours sur les résumés enregistrés en français (« Modification de… »).
+- Paquet npm prêt à publier sous le nom `agenttrail-local` (`agenttrail` appartient à un autre projet). Installé par npm, AgentTrail range sa base dans le dossier de données de l'utilisateur ; un dépôt cloné garde `data/`.
 - README en anglais (`README.md`) ; la version française est dans `README.fr.md`.
 
 ### Sécurité

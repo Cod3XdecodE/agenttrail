@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import { openDatabase } from './db/client.js';
 import { Store } from './services/store.js';
 import { createApp } from './app.js';

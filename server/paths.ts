@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -16,4 +17,19 @@ function findPackageRoot(start: string): string {
 export const PROJECT_ROOT = findPackageRoot(path.dirname(fileURLToPath(import.meta.url)));
 export const MIGRATIONS_DIR = path.join(PROJECT_ROOT, 'drizzle');
 export const CLIENT_DIST_DIR = path.join(PROJECT_ROOT, 'dist', 'client');
-export const DEFAULT_DB_PATH = path.join(PROJECT_ROOT, 'data', 'agenttrail.sqlite');
+/**
+ * Dépôt cloné : `data/` à la racine du projet. Paquet installé par npm ou npx : dossier de données
+ * de l'utilisateur, car celui du paquet est effacé à chaque mise à jour.
+ */
+export function defaultDbPath(root: string, env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform, home = os.homedir()): string {
+  if (!root.split(/[\/]/).includes('node_modules')) return path.join(root, 'data', 'agenttrail.sqlite');
+  const base =
+    platform === 'win32'
+      ? env.LOCALAPPDATA || path.join(home, 'AppData', 'Local')
+      : platform === 'darwin'
+        ? path.join(home, 'Library', 'Application Support')
+        : env.XDG_DATA_HOME || path.join(home, '.local', 'share');
+  return path.join(base, 'agenttrail-local', 'agenttrail.sqlite');
+}
+
+export const DEFAULT_DB_PATH = defaultDbPath(PROJECT_ROOT);
