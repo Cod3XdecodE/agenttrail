@@ -32,7 +32,7 @@ function rawBundle(store: Store, sessionId: string): SessionBundle | null {
     session,
     events: store.listEvents(sessionId),
     files: store.sessionFileActivities(sessionId),
-    commands: store.listCommands({ sessionId, limit: 500 }).items,
+    commands: store.listCommands({ sessionId, limit: null }).items,
   };
 }
 

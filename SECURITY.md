@@ -25,7 +25,7 @@ AgentTrail est un outil **local** qui lit des historiques susceptibles de conten
 ## Limites
 
 - Le masquage repose sur des motifs connus : il **réduit** le risque mais ne garantit pas la détection de tous les secrets. Relisez un export avant de le partager.
-- La base SQLite locale (`data/agenttrail.sqlite`) contient les historiques **non masqués**. Protégez-la comme les fichiers d'origine.
+- La base SQLite locale (`data/agenttrail.sqlite`) contient les historiques **non masqués**. Sous Linux et macOS, AgentTrail la réserve à votre compte (droits `600`), mais elle n'est pas chiffrée : protégez-la comme les fichiers d'origine, sauvegardes comprises.
 
 ## Versions prises en charge
 
