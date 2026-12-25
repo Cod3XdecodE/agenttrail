@@ -5,6 +5,7 @@ import type { AppSettings, DiscoveryResult, ImportRecord, LocalAgent } from '../
 import { useApi, useDataVersion } from '../hooks/useApi';
 import { apiSend, uploadFile } from '../lib/api';
 import { agentLabel, fmtBytes, fmtRelative } from '../lib/format';
+import { tr } from '../lib/i18n';
 
 type Result = Pick<ImportRecord, 'fileName' | 'status' | 'error'> & Partial<ImportRecord>;
 
@@ -16,10 +17,10 @@ interface Job {
 }
 
 const STATUS = {
-  success: { icon: CheckCircle2, cls: 'text-orange', label: 'Importé' },
-  partial: { icon: AlertTriangle, cls: 'text-orange', label: 'Importé avec avertissements' },
-  duplicate: { icon: Duplicate, cls: 'text-muted', label: 'Déjà importé' },
-  failed: { icon: XCircle, cls: 'text-red', label: 'Échec' },
+  success: { icon: CheckCircle2, cls: 'text-orange', label: tr('Importé', 'Imported') },
+  partial: { icon: AlertTriangle, cls: 'text-orange', label: tr('Importé avec avertissements', 'Imported with warnings') },
+  duplicate: { icon: Duplicate, cls: 'text-muted', label: tr('Déjà importé', 'Already imported') },
+  failed: { icon: XCircle, cls: 'text-red', label: tr('Échec', 'Failed') },
 } as const;
 
 export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -57,13 +58,13 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
       const i = base + k;
       if (!/\.(jsonl|ndjson|json|md)$/i.test(file.name)) {
         const error = /\.jsonl\.zst$/i.test(file.name)
-          ? 'Session Codex compressée : importez-la depuis l’onglet « Sessions locales », ou décompressez-la avec « zstd -d ».'
-          : 'Extension non prise en charge : un fichier .jsonl (Claude Code, Codex) ou .aider.chat.history.md (Aider) est attendu.';
+          ? tr('Session Codex compressée : importez-la depuis l’onglet « Sessions locales », ou décompressez-la avec « zstd -d ».', 'Compressed Codex session: import it from the “Local sessions” tab, or decompress it with “zstd -d”.')
+          : tr('Extension non prise en charge : un fichier .jsonl (Claude Code, Codex) ou .aider.chat.history.md (Aider) est attendu.', 'Unsupported extension: a .jsonl file (Claude Code, Codex) or .aider.chat.history.md (Aider) is expected.');
         update(i, { phase: 'terminé', progress: 1, result: { fileName: file.name, status: 'failed', error } });
         continue;
       }
       if (file.size > maxBytes) {
-        update(i, { phase: 'terminé', progress: 1, result: { fileName: file.name, status: 'failed', error: `Fichier trop volumineux (${fmtBytes(file.size)}, limite : ${fmtBytes(maxBytes)}).` } });
+        update(i, { phase: 'terminé', progress: 1, result: { fileName: file.name, status: 'failed', error: tr(`Fichier trop volumineux (${fmtBytes(file.size)}, limite : ${fmtBytes(maxBytes)}).`, `File too large (${fmtBytes(file.size)}, limit: ${fmtBytes(maxBytes)}).`) } });
         continue;
       }
       try {
@@ -96,19 +97,19 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
             <header className="flex items-center justify-between border-b border-line px-5 py-4">
               <div>
                 <h2 id="import-title" className="text-base font-semibold">
-                  Importer des sessions
+                  {tr('Importer des sessions', 'Import sessions')}
                 </h2>
-                <p className="text-xs text-muted">Fichiers JSONL de Claude Code ou de Codex CLI · traitement local, rien n’est envoyé sur Internet.</p>
+                <p className="text-xs text-muted">{tr('Fichiers JSONL de Claude Code ou de Codex CLI · traitement local, rien n’est envoyé sur Internet.', 'Claude Code, Codex CLI or Aider history · processed locally, nothing is sent to the Internet.')}</p>
               </div>
-              <button className="btn-ghost" onClick={onClose} disabled={busy} aria-label="Fermer">
+              <button className="btn-ghost" onClick={onClose} disabled={busy} aria-label={tr('Fermer', 'Close')}>
                 <X className="size-4" />
               </button>
             </header>
 
             <div className="flex gap-1 border-b border-line px-5 pt-3" role="tablist">
               {[
-                { id: 'file', label: 'Depuis un fichier', icon: UploadCloud },
-                { id: 'local', label: 'Sessions locales', icon: FolderSearch },
+                { id: 'file', label: tr('Depuis un fichier', 'From a file'), icon: UploadCloud },
+                { id: 'local', label: tr('Sessions locales', 'Local sessions'), icon: FolderSearch },
               ].map((t) => (
                 <button
                   key={t.id}
@@ -139,13 +140,13 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
                 >
                   <UploadCloud className="size-8 text-orange" aria-hidden />
                   <div>
-                    <p className="text-sm">Glissez-déposez vos fichiers .jsonl ou .aider.chat.history.md ici</p>
+                    <p className="text-sm">{tr('Glissez-déposez vos fichiers .jsonl ou .aider.chat.history.md ici', 'Drag and drop your .jsonl or .aider.chat.history.md files here')}</p>
                     <p className="mt-1 text-xs text-muted">
-                      Emplacements habituels : <code className="font-mono">~/.claude/projects/&lt;projet&gt;/&lt;session&gt;.jsonl</code> (Claude Code), <code className="font-mono">~/.codex/sessions/AAAA/MM/JJ/rollout-….jsonl</code> (Codex CLI) et <code className="font-mono">&lt;projet&gt;/.aider.chat.history.md</code> (Aider) · limite {fmtBytes(maxBytes)} par fichier
+                      {tr('Emplacements habituels :', 'Usual locations:')} <code className="font-mono">~/.claude/projects/&lt;{tr('projet', 'project')}&gt;/&lt;session&gt;.jsonl</code> (Claude Code), <code className="font-mono">{tr('~/.codex/sessions/AAAA/MM/JJ', '~/.codex/sessions/YYYY/MM/DD')}/rollout-….jsonl</code> (Codex CLI) {tr('et', 'and')} <code className="font-mono">&lt;{tr('projet', 'project')}&gt;/.aider.chat.history.md</code> (Aider) · {tr('limite', 'limit')} {fmtBytes(maxBytes)} {tr('par fichier', 'per file')}
                     </p>
                   </div>
                   <button className="btn-primary" onClick={() => inputRef.current?.click()} disabled={busy}>
-                    Choisir des fichiers
+                    {tr('Choisir des fichiers', 'Choose files')}
                   </button>
                   <input
                     ref={inputRef}
@@ -180,7 +181,7 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
               )}
 
               {jobs.length > 0 && (
-                <ul className="mt-5 space-y-2" aria-live="polite" aria-label="Résultats de l’importation">
+                <ul className="mt-5 space-y-2" aria-live="polite" aria-label={tr('Résultats de l’importation', 'Import results')}>
                   {jobs.map((job, i) => {
                     const st = job.result ? STATUS[job.result.status] : null;
                     return (
@@ -190,7 +191,7 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
                           <span className="min-w-0 flex-1 truncate font-mono text-xs" title={job.name}>
                             {job.name}
                           </span>
-                          <span className="shrink-0 text-xs text-muted">{st ? st.label : job.phase === 'envoi' ? `Envoi ${Math.round(job.progress * 100)} %` : 'Analyse…'}</span>
+                          <span className="shrink-0 text-xs text-muted">{st ? st.label : job.phase === 'envoi' ? `${tr('Envoi', 'Uploading')} ${Math.round(job.progress * 100)}${tr(' %', '%')}` : tr('Analyse…', 'Parsing…')}</span>
                         </div>
                         {!job.result && (
                           <div className="mt-2 h-1 overflow-hidden rounded-full bg-card">
@@ -202,18 +203,18 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
                             {job.result.error && <p className="text-red">{job.result.error}</p>}
                             {job.result.status !== 'failed' && job.result.sessionsCount !== undefined && (
                               <p>
-                                {job.result.sessionsCount} session(s) · {job.result.eventsCount} événement(s)
-                                {job.result.status !== 'duplicate' && ` · ${job.result.newEventsCount} nouveau(x)`}
-                                {job.result.subagents ? ` · ${job.result.subagents} sous-agent(s)` : ''}
+                                {job.result.sessionsCount} session(s) · {job.result.eventsCount} {tr('événement(s)', 'event(s)')}
+                                {job.result.status !== 'duplicate' && ` · ${job.result.newEventsCount} ${tr('nouveau(x)', 'new')}`}
+                                {job.result.subagents ? ` · ${job.result.subagents} ${tr('sous-agent(s)', 'subagent(s)')}` : ''}
                               </p>
                             )}
                             {job.result.warnings && job.result.warnings.length > 0 && (
                               <details className="mt-1">
-                                <summary className="cursor-pointer">{job.result.warnings.length} avertissement(s)</summary>
+                                <summary className="cursor-pointer">{job.result.warnings.length} {tr('avertissement(s)', 'warning(s)')}</summary>
                                 <ul className="mt-1 max-h-32 space-y-0.5 overflow-y-auto">
                                   {job.result.warnings.map((w, k) => (
                                     <li key={k}>
-                                      {w.line !== null ? `Ligne ${w.line} : ` : ''}
+                                      {w.line !== null ? `${tr('Ligne', 'Line')} ${w.line}${tr(' :', ':')} ` : ''}
                                       {w.message}
                                     </li>
                                   ))}
@@ -240,7 +241,7 @@ function LocalDiscovery({ busy, onImport }: { busy: boolean; onImport: (paths: s
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [agent, setAgent] = useState<LocalAgent | 'all'>('all');
 
-  if (loading) return <div className="flex items-center gap-2 py-8 text-sm text-muted"><Loader2 className="size-4 animate-spin" /> Recherche des sessions locales…</div>;
+  if (loading) return <div className="flex items-center gap-2 py-8 text-sm text-muted"><Loader2 className="size-4 animate-spin" /> {tr('Recherche des sessions locales…', 'Looking for local sessions…')}</div>;
   if (error) return <p className="text-sm text-red">{error}</p>;
   if (!data) return null;
 
@@ -248,15 +249,15 @@ function LocalDiscovery({ busy, onImport }: { busy: boolean; onImport: (paths: s
   if (sources.length === 0)
     return (
       <div className="rounded-xl border border-line bg-bg-2 p-5 text-sm">
-        <p>Aucun dossier de sessions trouvé.</p>
+        <p>{tr('Aucun dossier de sessions trouvé.', 'No sessions folder found.')}</p>
         <ul className="mt-1 space-y-0.5 text-xs text-muted">
           {data.sources.map((src) => (
             <li key={src.agent}>
-              {src.label} : <code className="font-mono">{src.directory}</code>
+              {src.label}{tr(' :', ':')} <code className="font-mono">{src.directory}</code>
             </li>
           ))}
         </ul>
-        <p className="mt-1 text-xs text-muted">Vous pouvez modifier ces dossiers dans les Paramètres.</p>
+        <p className="mt-1 text-xs text-muted">{tr('Vous pouvez modifier ces dossiers dans les Paramètres.', 'You can change these folders in Settings.')}</p>
       </div>
     );
 
@@ -273,9 +274,9 @@ function LocalDiscovery({ busy, onImport }: { busy: boolean; onImport: (paths: s
 
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="Filtrer par agent">
+      <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label={tr('Filtrer par agent', 'Filter by agent')}>
         <button type="button" className={`chip ${agent === 'all' ? 'chip-active' : ''}`} onClick={() => setAgent('all')}>
-          Toutes ({data.files.length})
+          {tr('Toutes', 'All')} ({data.files.length})
         </button>
         {data.sources.map((src) => (
           <button
@@ -283,9 +284,9 @@ function LocalDiscovery({ busy, onImport }: { busy: boolean; onImport: (paths: s
             type="button"
             className={`chip ${agent === src.agent ? 'chip-active' : ''}`}
             onClick={() => setAgent(src.agent)}
-            title={src.available ? src.directory : src.directory ? `Dossier introuvable : ${src.directory}` : 'Dossier à choisir dans les Paramètres'}
+            title={src.available ? src.directory : src.directory ? `${tr('Dossier introuvable :', 'Folder not found:')} ${src.directory}` : tr('Dossier à choisir dans les Paramètres', 'Choose a folder in Settings')}
           >
-            {src.label} ({src.available ? count(src.agent) : src.directory ? 'introuvable' : 'non configuré'})
+            {src.label} ({src.available ? count(src.agent) : src.directory ? tr('introuvable', 'not found') : tr('non configuré', 'not configured')})
           </button>
         ))}
       </div>
@@ -301,15 +302,15 @@ function LocalDiscovery({ busy, onImport }: { busy: boolean; onImport: (paths: s
         </p>
         <div className="flex gap-2">
           <button className="btn" disabled={busy || notImported.length === 0} onClick={() => void onImport(notImported).then(reload)}>
-            Importer les nouvelles ({notImported.length})
+            {tr('Importer les nouvelles', 'Import new')} ({notImported.length})
           </button>
           <button className="btn-primary" disabled={busy || selected.size === 0} onClick={() => void onImport([...selected]).then(() => { setSelected(new Set()); reload(); })}>
-            Importer la sélection ({selected.size})
+            {tr('Importer la sélection', 'Import selected')} ({selected.size})
           </button>
         </div>
       </div>
       {files.length === 0 ? (
-        <p className="text-sm text-muted">Aucune session pour cet agent.</p>
+        <p className="text-sm text-muted">{tr('Aucune session pour cet agent.', 'No sessions for this agent.')}</p>
       ) : (
         <ul className="max-h-72 space-y-1 overflow-y-auto pr-1">
           {files.map((f) => (
@@ -320,7 +321,7 @@ function LocalDiscovery({ busy, onImport }: { busy: boolean; onImport: (paths: s
                   <span className="block truncate text-sm">{f.project}</span>
                   <span className="block truncate font-mono text-[11px] text-muted">
                     {f.fileName}
-                    {f.subagents > 0 && <span className="font-sans"> · {f.subagents} sous-agent{f.subagents > 1 ? 's' : ''}</span>}
+                    {f.subagents > 0 && <span className="font-sans"> · {f.subagents} {tr('sous-agent', 'subagent')}{f.subagents > 1 ? 's' : ''}</span>}
                   </span>
                 </span>
                 <span className="chip shrink-0">{agentLabel(f.agent)}</span>
@@ -329,7 +330,7 @@ function LocalDiscovery({ busy, onImport }: { busy: boolean; onImport: (paths: s
                   <br />
                   {fmtRelative(f.modifiedAt)}
                 </span>
-                {f.imported && <span className="chip shrink-0">déjà importée</span>}
+                {f.imported && <span className="chip shrink-0">{tr('déjà importée', 'already imported')}</span>}
               </label>
             </li>
           ))}

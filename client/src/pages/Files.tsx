@@ -1,6 +1,6 @@
 import { ExternalLink, FileCode2, Search, X } from 'lucide-react';
 import { useState } from 'react';
-import { FILE_OPERATION_LABELS, type FileActivityRecord, type FileOperation, type FileSummary } from '../../../shared/types';
+import { FILE_OPERATION_LABELS as FILE_OPERATION_LABELS_FR, type FileActivityRecord, type FileOperation, type FileSummary } from '../../../shared/types';
 import { DiffView } from '../components/DiffView';
 import { CopyButton, EmptyState, ErrorState, Loader, PageHeader, Segmented } from '../components/ui';
 import { useApi } from '../hooks/useApi';
@@ -8,6 +8,10 @@ import { useDebounce } from '../hooks/useDebounce';
 import { enc } from '../lib/api';
 import { fmtDate, fmtNumber, fmtRelative, shortPath } from '../lib/format';
 import { Link, timelineUrl } from '../lib/router';
+import { lang, tr } from '../lib/i18n';
+import { FILE_OPERATION_LABELS_EN } from '../../../shared/i18n';
+
+const FILE_OPERATION_LABELS = lang === 'fr' ? FILE_OPERATION_LABELS_FR : FILE_OPERATION_LABELS_EN;
 
 const OP_CLASS: Record<FileOperation, string> = {
   create: 'text-[#FFC24D] border-[#FFC24D]/30',
@@ -32,25 +36,25 @@ export function FilesPage() {
   return (
     <>
       <PageHeader
-        title="Activité des fichiers"
-        description="Fichiers créés, modifiés ou supprimés par l’agent au cours des sessions importées."
+        title={tr('Activité des fichiers', 'File activity')}
+        description={tr('Fichiers créés, modifiés ou supprimés par l’agent au cours des sessions importées.', 'Files created, edited or deleted by the agent in imported sessions.')}
         actions={
           <>
             <Segmented
-              label="Filtrer par opération"
+              label={tr('Filtrer par opération', 'Filter by operation')}
               value={op}
               onChange={setOp}
               options={[
-                { value: 'all', label: 'Tous' },
-                { value: 'create', label: 'Créés' },
-                { value: 'edit', label: 'Modifiés' },
-                { value: 'delete', label: 'Supprimés' },
+                { value: 'all', label: tr('Tous', 'All') },
+                { value: 'create', label: tr('Créés', 'Created') },
+                { value: 'edit', label: tr('Modifiés', 'Edited') },
+                { value: 'delete', label: tr('Supprimés', 'Deleted') },
               ]}
             />
             <label className="relative">
-              <span className="sr-only">Filtrer par chemin</span>
+              <span className="sr-only">{tr('Filtrer par chemin', 'Filter by path')}</span>
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" aria-hidden />
-              <input className="input w-56 pl-8" placeholder="Filtrer par chemin…" value={q} onChange={(e) => setQ(e.target.value)} />
+              <input className="input w-56 pl-8" placeholder={tr('Filtrer par chemin…', 'Filter by path…')} value={q} onChange={(e) => setQ(e.target.value)} />
             </label>
           </>
         }
@@ -60,7 +64,7 @@ export function FilesPage() {
       ) : loading && !data ? (
         <Loader />
       ) : !data || data.length === 0 ? (
-        <EmptyState icon={FileCode2} title="Aucune activité de fichier" description={debounced || op !== 'all' ? 'Aucun fichier ne correspond à ces filtres.' : 'Les créations et modifications de fichiers apparaîtront ici après un import.'} />
+        <EmptyState icon={FileCode2} title={tr('Aucune activité de fichier', 'No file activity')} description={debounced || op !== 'all' ? tr('Aucun fichier ne correspond à ces filtres.', 'No files match these filters.') : tr('Les créations et modifications de fichiers apparaîtront ici après un import.', 'Created and edited files will appear here after an import.')} />
       ) : (
         <div className={`grid gap-4 ${selected ? 'xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]' : ''}`}>
           <div className="card overflow-hidden">
@@ -68,10 +72,10 @@ export function FilesPage() {
               <table className="w-full text-sm">
                 <thead className="border-b border-line bg-bg-2 text-left text-xs text-muted">
                   <tr>
-                    <th className="px-4 py-2.5 font-medium">Chemin</th>
-                    <th className="px-3 py-2.5 font-medium">Opérations</th>
-                    <th className="px-3 py-2.5 text-right font-medium">Activités</th>
-                    <th className="px-3 py-2.5 font-medium">Dernière activité</th>
+                    <th className="px-4 py-2.5 font-medium">{tr('Chemin', 'Path')}</th>
+                    <th className="px-3 py-2.5 font-medium">{tr('Opérations', 'Operations')}</th>
+                    <th className="px-3 py-2.5 text-right font-medium">{tr('Activités', 'Changes')}</th>
+                    <th className="px-3 py-2.5 font-medium">{tr('Dernière activité', 'Last activity')}</th>
                     <th className="hidden px-3 py-2.5 font-medium md:table-cell">Session</th>
                   </tr>
                 </thead>
@@ -103,7 +107,7 @@ export function FilesPage() {
                 </tbody>
               </table>
             </div>
-            <p className="border-t border-line px-4 py-2 text-xs text-muted">{fmtNumber(data.length)} fichier(s)</p>
+            <p className="border-t border-line px-4 py-2 text-xs text-muted">{fmtNumber(data.length)} {tr('fichier(s)', 'file(s)')}</p>
           </div>
           {selected && <FileDetail path={selected} onClose={() => setSelected(null)} />}
         </div>
@@ -115,15 +119,15 @@ export function FilesPage() {
 function FileDetail({ path, onClose }: { path: string; onClose: () => void }) {
   const { data, loading, error } = useApi<FileActivityRecord[]>(`/files/activities?path=${enc(path)}`);
   return (
-    <section className="card min-w-0 p-4 xl:sticky xl:top-[61px] xl:max-h-[calc(100vh-90px)] xl:overflow-y-auto" aria-label="Détail du fichier">
+    <section className="card min-w-0 p-4 xl:sticky xl:top-[61px] xl:max-h-[calc(100vh-90px)] xl:overflow-y-auto" aria-label={tr('Détail du fichier', 'File details')}>
       <header className="mb-4 flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="label mb-1">Historique du fichier</div>
+          <div className="label mb-1">{tr('Historique du fichier', 'File history')}</div>
           <h2 className="break-all font-mono text-xs">{path}</h2>
         </div>
         <div className="flex shrink-0">
-          <CopyButton text={path} label="Copier le chemin" />
-          <button className="btn-ghost" onClick={onClose} aria-label="Fermer le détail">
+          <CopyButton text={path} label={tr('Copier le chemin', 'Copy path')} />
+          <button className="btn-ghost" onClick={onClose} aria-label={tr('Fermer le détail', 'Close details')}>
             <X className="size-4" />
           </button>
         </div>
@@ -140,7 +144,7 @@ function FileDetail({ path, onClose }: { path: string; onClose: () => void }) {
                 {a.sessionTitle ?? 'Session'} <ExternalLink className="size-3" />
               </Link>
             </div>
-            {a.source === 'command' ? <p className="text-xs text-muted">Suppression déduite d’une commande « rm » ; aucun contenu n’est disponible.</p> : <DiffView diff={a.diff} />}
+            {a.source === 'command' ? <p className="text-xs text-muted">{tr('Suppression déduite d’une commande « rm » ; aucun contenu n’est disponible.', 'Deletion inferred from an “rm” command; no content is available.')}</p> : <DiffView diff={a.diff} />}
           </li>
         ))}
       </ol>

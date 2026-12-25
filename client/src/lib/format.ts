@@ -1,32 +1,34 @@
-const nf = new Intl.NumberFormat('fr-FR');
+import { LOCALE, tr } from './i18n';
+
+const nf = new Intl.NumberFormat(LOCALE);
 
 export const fmtNumber = (n: number | null | undefined) => (n === null || n === undefined ? '—' : nf.format(n));
 
 export function fmtDate(iso: string | null | undefined): string {
   if (!iso) return '—';
-  return new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return new Date(iso).toLocaleString(LOCALE, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 }
 
 export function fmtTime(iso: string | null | undefined): string {
   if (!iso) return '--:--:--';
-  return new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return new Date(iso).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
 }
 
 export function fmtDay(day: string): string {
   const d = new Date(`${day}T12:00:00`);
-  return Number.isNaN(d.getTime()) ? day : d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
+  return Number.isNaN(d.getTime()) ? day : d.toLocaleDateString(LOCALE, { day: '2-digit', month: 'short' });
 }
 
 export function fmtRelative(iso: string | null | undefined): string {
   if (!iso) return '—';
   const diff = Date.now() - new Date(iso).getTime();
   const m = Math.round(diff / 60000);
-  if (m < 1) return "à l'instant";
-  if (m < 60) return `il y a ${m} min`;
+  if (m < 1) return tr("à l'instant", 'just now');
+  if (m < 60) return tr(`il y a ${m} min`, `${m} min ago`);
   const h = Math.round(m / 60);
-  if (h < 24) return `il y a ${h} h`;
+  if (h < 24) return tr(`il y a ${h} h`, `${h} h ago`);
   const d = Math.round(h / 24);
-  if (d < 30) return `il y a ${d} j`;
+  if (d < 30) return tr(`il y a ${d} j`, `${d} d ago`);
   return fmtDate(iso);
 }
 
@@ -41,9 +43,9 @@ export function fmtDuration(ms: number | null | undefined): string {
 }
 
 export function fmtBytes(n: number): string {
-  if (n < 1024) return `${n} o`;
-  if (n < 1048576) return `${(n / 1024).toFixed(1)} Ko`;
-  return `${(n / 1048576).toFixed(1)} Mo`;
+  if (n < 1024) return `${n} ${tr('o', 'B')}`;
+  if (n < 1048576) return `${(n / 1024).toFixed(1)} ${tr('Ko', 'KB')}`;
+  return `${(n / 1048576).toFixed(1)} ${tr('Mo', 'MB')}`;
 }
 
 export function shortPath(p: string, keep = 3): string {

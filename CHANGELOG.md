@@ -5,6 +5,11 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+### Ajouté
+
+- **Interface en anglais** : langue du navigateur par défaut, bouton de bascule en bas de la barre latérale. Exports, démonstration et messages du serveur compris. Les bases existantes n'ont pas à être réimportées. La recherche globale porte toujours sur les résumés enregistrés en français (« Modification de… »).
+- README en anglais (`README.md`) ; la version française est dans `README.fr.md`.
+
 ### Sécurité
 
 - La base SQLite, qui contient les historiques non masqués, est réservée à l'utilisateur courant (droits `600`, dossier créé en `700`). Les bases existantes sont corrigées au démarrage. Sans effet sous Windows.

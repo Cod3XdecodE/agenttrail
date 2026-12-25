@@ -6,6 +6,7 @@ import { useDebounce } from '../hooks/useDebounce';
 import { enc } from '../lib/api';
 import { shortPath } from '../lib/format';
 import { timelineUrl, useRouter } from '../lib/router';
+import { tr } from '../lib/i18n';
 
 interface Item {
   key: string;
@@ -32,9 +33,9 @@ export function GlobalSearch() {
     return [
       ...data.sessions.map((s) => ({ key: `s-${s.id}`, group: 'Sessions', icon: Layers, label: s.title ?? s.id, sub: s.projectPath ?? undefined, to: timelineUrl(s.id) })),
       ...data.messages.map((m) => ({ key: `m-${m.eventId}`, group: 'Messages', icon: MessageSquare, label: m.summary, to: timelineUrl(m.sessionId, m.eventId) })),
-      ...data.commands.map((c) => ({ key: `c-${c.eventId}`, group: 'Commandes', icon: TerminalSquare, label: c.command.split('\n')[0] ?? '', mono: true, to: timelineUrl(c.sessionId, c.eventId) })),
-      ...data.files.map((f) => ({ key: `f-${f.eventId}-${f.path}`, group: 'Fichiers', icon: FileCode2, label: shortPath(f.path, 4), sub: f.path, mono: true, to: timelineUrl(f.sessionId, f.eventId) })),
-      ...data.events.map((e) => ({ key: `e-${e.eventId}`, group: 'Événements', icon: Zap, label: e.summary, to: timelineUrl(e.sessionId, e.eventId) })),
+      ...data.commands.map((c) => ({ key: `c-${c.eventId}`, group: tr('Commandes', 'Commands'), icon: TerminalSquare, label: c.command.split('\n')[0] ?? '', mono: true, to: timelineUrl(c.sessionId, c.eventId) })),
+      ...data.files.map((f) => ({ key: `f-${f.eventId}-${f.path}`, group: tr('Fichiers', 'Files'), icon: FileCode2, label: shortPath(f.path, 4), sub: f.path, mono: true, to: timelineUrl(f.sessionId, f.eventId) })),
+      ...data.events.map((e) => ({ key: `e-${e.eventId}`, group: tr('Événements', 'Events'), icon: Zap, label: e.summary, to: timelineUrl(e.sessionId, e.eventId) })),
     ];
   }, [data, debounced]);
 
@@ -72,7 +73,7 @@ export function GlobalSearch() {
   return (
     <div ref={boxRef} className="relative w-full max-w-xl">
       <label className="relative block">
-        <span className="sr-only">Recherche globale</span>
+        <span className="sr-only">{tr('Recherche globale', 'Global search')}</span>
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
         <input
           ref={inputRef}
@@ -81,7 +82,7 @@ export function GlobalSearch() {
           aria-expanded={showPanel}
           aria-controls="global-search-results"
           aria-autocomplete="list"
-          placeholder="Rechercher sessions, messages, commandes, fichiers…"
+          placeholder={tr('Rechercher sessions, messages, commandes, fichiers…', 'Search sessions, messages, commands, files…')}
           className="input pl-9 pr-16"
           value={query}
           onChange={(e) => {
@@ -111,10 +112,10 @@ export function GlobalSearch() {
         <div id="global-search-results" role="listbox" className="card absolute left-0 right-0 top-full z-50 mt-2 max-h-[70vh] overflow-y-auto p-1.5 shadow-2xl shadow-black/60">
           {loading && items.length === 0 && (
             <div className="flex items-center gap-2 p-3 text-sm text-muted">
-              <Loader2 className="size-4 animate-spin" aria-hidden /> Recherche…
+              <Loader2 className="size-4 animate-spin" aria-hidden /> {tr('Recherche…', 'Searching…')}
             </div>
           )}
-          {!loading && items.length === 0 && <div className="p-3 text-sm text-muted">Aucun résultat pour « {debounced} ».</div>}
+          {!loading && items.length === 0 && <div className="p-3 text-sm text-muted">{tr(`Aucun résultat pour « ${debounced} ».`, `No results for “${debounced}”.`)}</div>}
           {items.map((item, i) => {
             const header = item.group !== lastGroup ? item.group : null;
             lastGroup = item.group;
