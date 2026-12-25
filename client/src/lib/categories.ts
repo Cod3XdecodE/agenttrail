@@ -11,7 +11,11 @@ import {
   Wrench,
   type LucideIcon,
 } from 'lucide-react';
-import { CATEGORY_LABELS, type EventCategory } from '../../../shared/types';
+import { CATEGORY_LABELS as CATEGORY_LABELS_FR, type EventCategory } from '../../../shared/types';
+import { lang } from './i18n';
+import { CATEGORY_LABELS_EN } from '../../../shared/i18n';
+
+const CATEGORY_LABELS = lang === 'fr' ? CATEGORY_LABELS_FR : CATEGORY_LABELS_EN;
 
 export interface CategoryStyle {
   label: string;

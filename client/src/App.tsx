@@ -14,6 +14,7 @@ const SettingsPage = lazy(() => import('./pages/Settings').then((m) => ({ defaul
 const TimelinePage = lazy(() => import('./pages/Timeline').then((m) => ({ default: m.TimelinePage })));
 import { EmptyState, Loader } from './components/ui';
 import { Link } from './lib/router';
+import { tr } from './lib/i18n';
 
 function Pages({ onImport }: { onImport: () => void }) {
   const { path } = useRouter();
@@ -26,7 +27,7 @@ function Pages({ onImport }: { onImport: () => void }) {
   else if (path.startsWith('/analyses')) page = <AnalyticsPage />;
   else if (path.startsWith('/comparer')) page = <ComparePage />;
   else if (path.startsWith('/parametres')) page = <SettingsPage />;
-  else page = <EmptyState title="Page introuvable" description="Cette adresse ne correspond à aucune rubrique." action={<Link to="/" className="btn">Retour à l’accueil</Link>} />;
+  else page = <EmptyState title={tr('Page introuvable', 'Page not found')} description={tr('Cette adresse ne correspond à aucune rubrique.', 'This address does not match any page.')} action={<Link to="/" className="btn">{tr('Retour à l’accueil', 'Back to home')}</Link>} />;
 
   return (
     <AnimatePresence mode="wait">

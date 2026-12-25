@@ -1,4 +1,5 @@
 import type { FileDiff } from '../../../shared/types';
+import { tr } from '../lib/i18n';
 
 function lineClass(l: string) {
   if (l.startsWith('+')) return 'bg-orange/10 text-[#ffc7ad]';
@@ -8,18 +9,18 @@ function lineClass(l: string) {
 
 /** Affiche une différence telle qu'enregistrée par l'agent. Rien n'est reconstitué. */
 export function DiffView({ diff }: { diff: FileDiff | null }) {
-  if (!diff) return <p className="text-xs text-muted">Aucune différence enregistrée pour cette opération.</p>;
+  if (!diff) return <p className="text-xs text-muted">{tr('Aucune différence enregistrée pour cette opération.', 'No diff recorded for this operation.')}</p>;
 
   let lines: { text: string; hunk?: boolean }[];
   let caption: string;
   if (diff.kind === 'patch') {
-    caption = 'Différences enregistrées par l’agent';
+    caption = tr('Différences enregistrées par l’agent', 'Diff recorded by the agent');
     lines = diff.hunks.flatMap((h) => [{ text: `@@ -${h.oldStart},${h.oldLines} +${h.newStart},${h.newLines} @@`, hunk: true }, ...h.lines.map((text) => ({ text }))]);
   } else if (diff.kind === 'replace') {
-    caption = 'Texte avant / après (tel que transmis par l’agent)';
+    caption = tr('Texte avant / après (tel que transmis par l’agent)', 'Text before / after (as sent by the agent)');
     lines = [...diff.oldText.split('\n').map((l) => ({ text: `-${l}` })), ...diff.newText.split('\n').map((l) => ({ text: `+${l}` }))];
   } else {
-    caption = 'Contenu écrit (tel que transmis par l’agent)';
+    caption = tr('Contenu écrit (tel que transmis par l’agent)', 'Written content (as sent by the agent)');
     lines = diff.content.split('\n').map((l) => ({ text: `+${l}` }));
   }
   const max = 600;
@@ -34,7 +35,7 @@ export function DiffView({ diff }: { diff: FileDiff | null }) {
             {l.text || ' '}
           </div>
         ))}
-        {lines.length > max && <div className="px-3 text-muted">… {lines.length - max} lignes supplémentaires</div>}
+        {lines.length > max && <div className="px-3 text-muted">… {lines.length - max} {tr('lignes supplémentaires', 'more lines')}</div>}
       </pre>
     </figure>
   );

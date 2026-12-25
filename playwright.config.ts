@@ -5,7 +5,9 @@ const port = 4399;
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 30_000,
+  workers: 1, // les tests partagent le même serveur et la même base
   use: {
+    locale: 'fr-FR',
     baseURL: `http://127.0.0.1:${port}`,
     launchOptions: process.env.PLAYWRIGHT_CHROMIUM_PATH
       ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH }

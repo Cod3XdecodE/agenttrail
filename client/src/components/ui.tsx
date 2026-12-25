@@ -3,6 +3,7 @@ import { AlertCircle, Check, Copy, Inbox, Loader2, type LucideIcon } from 'lucid
 import { useState, type ReactNode } from 'react';
 import type { EventCategory, EventStatus } from '../../../shared/types';
 import { CATEGORY_STYLES } from '../lib/categories';
+import { tr } from '../lib/i18n';
 
 export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
   return (
@@ -48,7 +49,7 @@ export function StatCard({ label, value, icon: Icon, hint, accent = false }: { l
   );
 }
 
-export function Loader({ label = 'Chargement…' }: { label?: string }) {
+export function Loader({ label = tr('Chargement…', 'Loading…') }: { label?: string }) {
   return (
     <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted" role="status">
       <Loader2 className="size-4 animate-spin text-orange" aria-hidden />
@@ -68,7 +69,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
       <p className="text-sm">{message}</p>
       {onRetry && (
         <button className="btn" onClick={onRetry}>
-          Réessayer
+          {tr('Réessayer', 'Retry')}
         </button>
       )}
     </div>
@@ -102,16 +103,16 @@ export function CategoryBadge({ category }: { category: EventCategory }) {
 export function StatusBadge({ status }: { status: EventStatus | 'unknown' }) {
   if (!status) return null;
   const map = {
-    success: { label: 'Réussi', cls: 'border-line text-fg' },
-    error: { label: 'Erreur', cls: 'border-red/40 text-red bg-red/5' },
-    pending: { label: 'Sans résultat', cls: 'border-line text-muted' },
-    unknown: { label: 'Inconnu', cls: 'border-line text-muted' },
+    success: { label: tr('Réussi', 'Success'), cls: 'border-line text-fg' },
+    error: { label: tr('Erreur', 'Error'), cls: 'border-red/40 text-red bg-red/5' },
+    pending: { label: tr('Sans résultat', 'No result'), cls: 'border-line text-muted' },
+    unknown: { label: tr('Inconnu', 'Unknown'), cls: 'border-line text-muted' },
   } as const;
   const s = map[status];
   return <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] ${s.cls}`}>{s.label}</span>;
 }
 
-export function CopyButton({ text, label = 'Copier' }: { text: string; label?: string }) {
+export function CopyButton({ text, label = tr('Copier', 'Copy') }: { text: string; label?: string }) {
   const [done, setDone] = useState(false);
   return (
     <button
@@ -136,7 +137,7 @@ export function CopyButton({ text, label = 'Copier' }: { text: string; label?: s
       }}
     >
       {done ? <Check className="size-3.5 text-orange" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
-      <span className="sr-only">{done ? 'Copié' : label}</span>
+      <span className="sr-only">{done ? tr('Copié', 'Copied') : label}</span>
     </button>
   );
 }

@@ -11,6 +11,7 @@ import { enc } from '../lib/api';
 import { CATEGORY_STYLES } from '../lib/categories';
 import { fmtDate, fmtDuration, fmtNumber, fmtTime, sessionName } from '../lib/format';
 import { useRouter } from '../lib/router';
+import { LOCALE, tr } from '../lib/i18n';
 
 const PAGE = 300;
 
@@ -25,16 +26,16 @@ export function TimelinePage() {
   if (!sessions.data || sessions.data.length === 0)
     return (
       <>
-        <PageHeader title="Chronologie" />
-        <EmptyState icon={History} title="Aucune session à afficher" description="Importez une session pour explorer sa chronologie événement par événement." />
+        <PageHeader title={tr('Chronologie', 'Timeline')} />
+        <EmptyState icon={History} title={tr('Aucune session à afficher', 'No session to display')} description={tr('Importez une session pour explorer sa chronologie événement par événement.', 'Import a session to explore its timeline event by event.')} />
       </>
     );
 
   return (
     <>
       <PageHeader
-        title="Chronologie"
-        description="Chaque message, appel d’outil, commande et modification, dans l’ordre."
+        title={tr('Chronologie', 'Timeline')}
+        description={tr('Chaque message, appel d’outil, commande et modification, dans l’ordre.', 'Every message, tool call, command and edit, in order.')}
         actions={
           <label className="flex items-center gap-2 text-xs text-muted">
             Session
@@ -138,7 +139,7 @@ function SessionTimeline({ sessionId, targetEvent }: { sessionId: string; target
     });
 
   if (events.error) return <ErrorState message={events.error} onRetry={events.reload} />;
-  if (!events.data || !session.data) return <Loader label="Chargement de la chronologie…" />;
+  if (!events.data || !session.data) return <Loader label={tr('Chargement de la chronologie…', 'Loading timeline…')} />;
   const s = session.data;
 
   return (
@@ -147,28 +148,28 @@ function SessionTimeline({ sessionId, targetEvent }: { sessionId: string; target
         <div className="card sticky top-[61px] z-20 mb-3 space-y-3 p-3">
           <div className="flex flex-wrap items-center gap-2">
             <label className="relative min-w-48 flex-1">
-              <span className="sr-only">Rechercher dans la chronologie</span>
+              <span className="sr-only">{tr('Rechercher dans la chronologie', 'Search the timeline')}</span>
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" aria-hidden />
-              <input className="input pl-8" placeholder="Rechercher dans cette session…" value={q} onChange={(e) => setQ(e.target.value)} />
+              <input className="input pl-8" placeholder={tr('Rechercher dans cette session…', 'Search this session…')} value={q} onChange={(e) => setQ(e.target.value)} />
             </label>
-            <button className="btn" onClick={() => setDesc((d) => !d)} title="Inverser l’ordre">
+            <button className="btn" onClick={() => setDesc((d) => !d)} title={tr('Inverser l’ordre', 'Reverse order')}>
               {desc ? <ArrowUpNarrowWide className="size-4" /> : <ArrowDownWideNarrow className="size-4" />}
-              {desc ? 'Plus récents d’abord' : 'Plus anciens d’abord'}
+              {desc ? tr('Plus récents d’abord', 'Newest first') : tr('Plus anciens d’abord', 'Oldest first')}
             </button>
             <button className="btn" onClick={() => setExpanded(expanded.size ? new Set() : new Set(filtered.slice(0, limit).map((e) => e.id)))}>
               {expanded.size ? <ChevronsDownUp className="size-4" /> : <ChevronsUpDown className="size-4" />}
-              {expanded.size ? 'Tout replier' : 'Tout déplier'}
+              {expanded.size ? tr('Tout replier', 'Collapse all') : tr('Tout déplier', 'Expand all')}
             </button>
             <div className="flex">
-              <button className="btn rounded-r-none" onClick={() => move(-1)} aria-label="Événement précédent" title="Précédent (k)">
+              <button className="btn rounded-r-none" onClick={() => move(-1)} aria-label={tr('Événement précédent', 'Previous event')} title={tr('Précédent (k)', 'Previous (k)')}>
                 <ChevronUp className="size-4" />
               </button>
-              <button className="btn -ml-px rounded-l-none" onClick={() => move(1)} aria-label="Événement suivant" title="Suivant (j)">
+              <button className="btn -ml-px rounded-l-none" onClick={() => move(1)} aria-label={tr('Événement suivant', 'Next event')} title={tr('Suivant (j)', 'Next (j)')}>
                 <ChevronDown className="size-4" />
               </button>
             </div>
           </div>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrer par catégorie">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label={tr('Filtrer par catégorie', 'Filter by category')}>
             {EVENT_CATEGORIES.filter((c) => counts.get(c)).map((c) => {
               const st = CATEGORY_STYLES[c];
               const on = active.has(c);
@@ -194,7 +195,7 @@ function SessionTimeline({ sessionId, targetEvent }: { sessionId: string; target
             })}
             {active.size > 0 && (
               <button className="chip hover:text-fg" onClick={() => setActive(new Set())}>
-                Réinitialiser
+                {tr('Réinitialiser', 'Reset')}
               </button>
             )}
             {sidechainCount > 0 && (
@@ -202,20 +203,23 @@ function SessionTimeline({ sessionId, targetEvent }: { sessionId: string; target
                 aria-pressed={hideSubagents}
                 className={`chip ${hideSubagents ? 'chip-active' : 'hover:text-fg'}`}
                 onClick={() => setHideSubagents((h) => !h)}
-                title="Événements des sous-agents lancés par l’agent principal"
+                title={tr('Événements des sous-agents lancés par l’agent principal', 'Events from subagents started by the main agent')}
               >
-                {hideSubagents ? 'Afficher' : 'Masquer'} les sous-agents
+                {hideSubagents ? tr('Afficher les sous-agents', 'Show subagents') : tr('Masquer les sous-agents', 'Hide subagents')}
                 <span className="tabular-nums opacity-70">{sidechainCount}</span>
               </button>
             )}
           </div>
           <p className="text-xs text-muted" aria-live="polite">
-            {fmtNumber(filtered.length)} événement{filtered.length > 1 ? 's' : ''} affiché{filtered.length > 1 ? 's' : ''} sur {fmtNumber(events.data.length)} au total
+            {tr(
+              `${fmtNumber(filtered.length)} événement${filtered.length > 1 ? 's' : ''} affiché${filtered.length > 1 ? 's' : ''} sur ${fmtNumber(events.data.length)} au total`,
+              `Showing ${fmtNumber(filtered.length)} of ${fmtNumber(events.data.length)} events`,
+            )}
           </p>
         </div>
 
         {filtered.length === 0 ? (
-          <EmptyState title="Aucun événement ne correspond" description="Modifiez les filtres ou la recherche." />
+          <EmptyState title={tr('Aucun événement ne correspond', 'No matching events')} description={tr('Modifiez les filtres ou la recherche.', 'Change the filters or the search.')} />
         ) : (
           <ol className="relative ml-3 border-l border-line" data-testid="timeline">
             {filtered.slice(0, limit).map((e) => (
@@ -240,7 +244,7 @@ function SessionTimeline({ sessionId, targetEvent }: { sessionId: string; target
         {filtered.length > limit && (
           <div className="mt-4 text-center">
             <button className="btn" onClick={() => setLimit((l) => l + PAGE)}>
-              Afficher {Math.min(PAGE, filtered.length - limit)} événements de plus
+              {tr('Afficher', 'Show')} {Math.min(PAGE, filtered.length - limit)} {tr('événements de plus', 'more events')}
             </button>
           </div>
         )}
@@ -249,22 +253,22 @@ function SessionTimeline({ sessionId, targetEvent }: { sessionId: string; target
       <aside className="space-y-3 xl:sticky xl:top-[61px] xl:self-start">
         <div className="card p-4">
           <h2 className="text-sm font-medium">{sessionName(s)}</h2>
-          {s.isDemo && <p className="mt-1 text-xs text-orange">Session de démonstration — données fictives</p>}
+          {s.isDemo && <p className="mt-1 text-xs text-orange">{tr('Session de démonstration — données fictives', 'Demo session — fictional data')}</p>}
           <dl className="mt-3 space-y-2 text-xs">
             {[
-              ['Projet', s.projectPath],
-              ['Branche', s.gitBranch],
-              ['Modèle', s.model],
-              ['Version de l’agent', s.agentVersion],
-              ['Début', fmtDate(s.startedAt)],
-              ['Fin', fmtDate(s.endedAt)],
-              ['Durée', fmtDuration(s.durationMs)],
-              ['Identifiant', s.externalId],
+              [tr('Projet', 'Project'), s.projectPath],
+              [tr('Branche', 'Branch'), s.gitBranch],
+              [tr('Modèle', 'Model'), s.model],
+              [tr('Version de l’agent', 'Agent version'), s.agentVersion],
+              [tr('Début', 'Start'), fmtDate(s.startedAt)],
+              [tr('Fin', 'End'), fmtDate(s.endedAt)],
+              [tr('Durée', 'Duration'), fmtDuration(s.durationMs)],
+              [tr('Identifiant', 'ID'), s.externalId],
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between gap-3">
                 <dt className="shrink-0 text-muted">{k}</dt>
                 <dd className="min-w-0 truncate text-right font-mono text-[11px]" title={v ?? undefined}>
-                  {k === 'Branche' && v ? (
+                  {k === tr('Branche', 'Branch') && v ? (
                     <span className="inline-flex items-center gap-1">
                       <GitBranch className="size-3" />
                       {v}
@@ -278,15 +282,15 @@ function SessionTimeline({ sessionId, targetEvent }: { sessionId: string; target
           </dl>
           <TokenBlock tokens={s.tokens} />
           <button className="btn mt-4 w-full" onClick={() => setExportOpen(true)}>
-            <Download className="size-4" /> Exporter cette session
+            <Download className="size-4" /> {tr('Exporter cette session', 'Export this session')}
           </button>
         </div>
         <div className="card grid grid-cols-2 gap-3 p-4 text-xs">
           {[
-            ['Événements', s.eventsCount],
-            ['Commandes', s.commandsCount],
-            ['Fichiers', s.filesCount],
-            ['Erreurs', s.errorsCount],
+            [tr('Événements', 'Events'), s.eventsCount],
+            [tr('Commandes', 'Commands'), s.commandsCount],
+            [tr('Fichiers', 'Files'), s.filesCount],
+            [tr('Erreurs', 'Errors'), s.errorsCount],
           ].map(([k, v]) => (
             <div key={k as string}>
               <div className="text-muted">{k}</div>
@@ -295,7 +299,7 @@ function SessionTimeline({ sessionId, targetEvent }: { sessionId: string; target
           ))}
         </div>
         <p className="px-1 text-[11px] text-muted">
-          Raccourcis : <kbd className="rounded border border-line px-1">j</kbd> / <kbd className="rounded border border-line px-1">k</kbd> pour naviguer, <kbd className="rounded border border-line px-1">Entrée</kbd> pour déplier.
+          {tr('Raccourcis :', 'Shortcuts:')} <kbd className="rounded border border-line px-1">j</kbd> / <kbd className="rounded border border-line px-1">k</kbd> {tr('pour naviguer,', 'to move,')} <kbd className="rounded border border-line px-1">{tr('Entrée', 'Enter')}</kbd> {tr('pour déplier.', 'to expand.')}
         </p>
       </aside>
       <ExportDialog sessionId={exportOpen ? sessionId : null} onClose={() => setExportOpen(false)} />
@@ -331,7 +335,7 @@ function TimelineItem({ event: e, files, expanded, focused, onToggle, ref }: Ite
               <CategoryBadge category={e.category} />
               {e.toolName && <span className="rounded-md bg-bg-2 px-1.5 py-0.5 font-mono text-[10px] text-muted">{e.toolName}</span>}
               {e.status && <StatusBadge status={e.status} />}
-              {e.isSidechain && <span className="chip text-[10px]">sous-agent</span>}
+              {e.isSidechain && <span className="chip text-[10px]">{tr('sous-agent', 'subagent')}</span>}
             </span>
             <span className={`block break-words text-sm ${isCommand ? 'font-mono text-[12.5px]' : ''} ${expanded ? '' : 'line-clamp-2'}`}>{e.summary}</span>
           </span>
@@ -354,7 +358,7 @@ function Block({ label, text, mono = true, copy = false }: { label: string; text
     <div>
       <div className="mb-1 flex items-center justify-between">
         <span className="label">{label}</span>
-        {copy && <CopyButton text={text} label={`Copier : ${label}`} />}
+        {copy && <CopyButton text={text} label={`${tr('Copier :', 'Copy:')} ${label}`} />}
       </div>
       <pre className={`max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-line bg-bg p-3 text-[12px] leading-5 ${mono ? 'font-mono' : 'font-sans text-[13px]'}`}>{text}</pre>
     </div>
@@ -372,21 +376,21 @@ function EventDetails({ event: e, files }: { event: EventRecord; files?: FileAct
 
   return (
     <div className="space-y-3 border-t border-line-soft px-3 pb-3 pt-3 sm:pl-[88px]">
-      {text && <Block label="Contenu" text={text} mono={false} copy />}
-      {command && <Block label="Commande (non exécutée par AgentTrail)" text={command} copy />}
-      {typeof d.description === 'string' && <p className="text-xs text-muted">Description : {d.description}</p>}
+      {text && <Block label={tr('Contenu', 'Content')} text={text} mono={false} copy />}
+      {command && <Block label={tr('Commande (non exécutée par AgentTrail)', 'Command (not run by AgentTrail)')} text={command} copy />}
+      {typeof d.description === 'string' && <p className="text-xs text-muted">{tr('Description :', 'Description:')} {d.description}</p>}
       {content && <Block label="Message" text={content} />}
-      {output !== null && <Block label="Résultat" text={output || '(sortie vide)'} />}
+      {output !== null && <Block label={tr('Résultat', 'Result')} text={output || tr('(sortie vide)', '(empty output)')} />}
       {files?.map((f) => (
         <div key={f.id}>
           <div className="mb-1 font-mono text-[11px] text-muted">{f.path}</div>
-          {f.source === 'command' ? <p className="text-xs text-muted">Suppression déduite de la commande « rm » ; aucun contenu n’est disponible.</p> : <DiffView diff={f.diff} />}
+          {f.source === 'command' ? <p className="text-xs text-muted">{tr('Suppression déduite de la commande « rm » ; aucun contenu n’est disponible.', 'Deletion inferred from the “rm” command; no content is available.')}</p> : <DiffView diff={f.diff} />}
         </div>
       ))}
-      {shownInput && Object.keys(shownInput).length > 0 && !files?.length && <Block label="Paramètres de l’outil" text={JSON.stringify(shownInput, null, 2)} />}
-      {!text && !command && output === null && !content && !shownInput && !files?.length && <p className="text-xs text-muted">Aucun détail supplémentaire n’est disponible pour cet événement.</p>}
+      {shownInput && Object.keys(shownInput).length > 0 && !files?.length && <Block label={tr('Paramètres de l’outil', 'Tool input')} text={JSON.stringify(shownInput, null, 2)} />}
+      {!text && !command && output === null && !content && !shownInput && !files?.length && <p className="text-xs text-muted">{tr('Aucun détail supplémentaire n’est disponible pour cet événement.', 'No further details are available for this event.')}</p>}
       <p className="font-mono text-[10px] text-muted/70">
-        n° {e.seq + 1} · {e.timestamp ? new Date(e.timestamp).toLocaleString('fr-FR') : 'horodatage absent'}
+        {tr('n° ', '#')}{e.seq + 1} · {e.timestamp ? new Date(e.timestamp).toLocaleString(LOCALE) : tr('horodatage absent', 'no timestamp')}
         {e.toolUseId ? ` · ${e.toolUseId}` : ''}
       </p>
     </div>
@@ -396,18 +400,18 @@ function EventDetails({ event: e, files }: { event: EventRecord; files?: FileAct
 /** Jetons enregistrés par l'agent. Aucune estimation et aucun coût. */
 function TokenBlock({ tokens }: { tokens: TokenUsage | null }) {
   if (!tokens) {
-    return <p className="mt-3 border-t border-line pt-3 text-[11px] text-muted">Jetons : non enregistrés dans cet historique.</p>;
+    return <p className="mt-3 border-t border-line pt-3 text-[11px] text-muted">{tr('Jetons : non enregistrés dans cet historique.', 'Tokens: not recorded in this history.')}</p>;
   }
   const rows: [string, number | null, string?][] = [
-    ['Entrée', tokens.input, 'Jetons d’entrée hors cache'],
-    ['Sortie', tokens.output],
-    ['Lecture du cache', tokens.cacheRead],
-    ['Écriture du cache', tokens.cacheWrite],
-    ['dont raisonnement', tokens.reasoning, 'Partie de la sortie consacrée au raisonnement (Codex)'],
+    [tr('Entrée', 'Input'), tokens.input, tr('Jetons d’entrée hors cache', 'Input tokens, cache excluded')],
+    [tr('Sortie', 'Output'), tokens.output],
+    [tr('Lecture du cache', 'Cache read'), tokens.cacheRead],
+    [tr('Écriture du cache', 'Cache write'), tokens.cacheWrite],
+    [tr('dont raisonnement', 'of which reasoning'), tokens.reasoning, tr('Partie de la sortie consacrée au raisonnement (Codex)', 'Part of the output spent on reasoning (Codex)')],
   ];
   return (
     <div className="mt-3 border-t border-line pt-3">
-      <h3 className="text-xs font-medium">Jetons enregistrés par l’agent</h3>
+      <h3 className="text-xs font-medium">{tr('Jetons enregistrés par l’agent', 'Tokens recorded by the agent')}</h3>
       <dl className="mt-2 space-y-1.5 text-xs">
         {rows
           .filter(([, v]) => v !== null)

@@ -1,12 +1,16 @@
 import { Activity, AlertTriangle, Clock, Layers, Percent } from 'lucide-react';
 import { useState } from 'react';
-import { PERIOD_LABELS, type AnalyticsStats, type Period } from '../../../shared/types';
+import { PERIOD_LABELS as PERIOD_LABELS_FR, type AnalyticsStats, type Period } from '../../../shared/types';
 import { CategoryDonut, DailyAreaChart, RankList, StackedBarChart } from '../components/charts';
 import { Card, ErrorState, Loader, PageHeader, Segmented, StatCard } from '../components/ui';
 import { useApi } from '../hooks/useApi';
 import { CHART } from '../lib/categories';
 import { fmtDay, fmtDuration, fmtNumber, shortPath } from '../lib/format';
 import { timelineUrl, useRouter } from '../lib/router';
+import { lang, tr } from '../lib/i18n';
+import { PERIOD_LABELS_EN } from '../../../shared/i18n';
+
+const PERIOD_LABELS = lang === 'fr' ? PERIOD_LABELS_FR : PERIOD_LABELS_EN;
 
 export function AnalyticsPage() {
   const [period, setPeriod] = useState<Period>('7d');
@@ -16,9 +20,9 @@ export function AnalyticsPage() {
   return (
     <>
       <PageHeader
-        title="Analyses"
-        description="Tendances calculées par SQLite sur les événements horodatés de la période choisie."
-        actions={<Segmented label="Période" value={period} onChange={setPeriod} options={(Object.keys(PERIOD_LABELS) as Period[]).map((p) => ({ value: p, label: PERIOD_LABELS[p] }))} />}
+        title={tr('Analyses', 'Analytics')}
+        description={tr('Tendances calculées par SQLite sur les événements horodatés de la période choisie.', 'Trends computed from timestamped events in the selected period.')}
+        actions={<Segmented label={tr('Période', 'Period')} value={period} onChange={setPeriod} options={(Object.keys(PERIOD_LABELS) as Period[]).map((p) => ({ value: p, label: PERIOD_LABELS[p] }))} />}
       />
       {error ? (
         <ErrorState message={error} onRetry={reload} />
@@ -27,42 +31,42 @@ export function AnalyticsPage() {
       ) : (
         <div className={loading ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            <StatCard label="Sessions actives" value={fmtNumber(data.sessions)} icon={Layers} accent />
-            <StatCard label="Événements" value={fmtNumber(data.events)} icon={Activity} />
-            <StatCard label="Erreurs" value={fmtNumber(data.errors)} icon={AlertTriangle} />
-            <StatCard label="Taux d’erreur" value={data.errorRate === null ? '—' : `${(data.errorRate * 100).toFixed(1)} %`} icon={Percent} hint="erreurs / événements" />
-            <StatCard label="Durée moyenne" value={fmtDuration(data.avgDurationMs)} icon={Clock} hint="sessions terminées sur la période" />
+            <StatCard label={tr('Sessions actives', 'Active sessions')} value={fmtNumber(data.sessions)} icon={Layers} accent />
+            <StatCard label={tr('Événements', 'Events')} value={fmtNumber(data.events)} icon={Activity} />
+            <StatCard label={tr('Erreurs', 'Errors')} value={fmtNumber(data.errors)} icon={AlertTriangle} />
+            <StatCard label={tr('Taux d’erreur', 'Error rate')} value={data.errorRate === null ? '—' : `${(data.errorRate * 100).toFixed(1)}${tr(' %', '%')}`} icon={Percent} hint={tr('erreurs / événements', 'errors / events')} />
+            <StatCard label={tr('Durée moyenne', 'Average duration')} value={fmtDuration(data.avgDurationMs)} icon={Clock} hint={tr('sessions terminées sur la période', 'sessions that ended in this period')} />
           </div>
 
           <div className="mt-4 grid gap-4 xl:grid-cols-2">
-            <Card title="Activité quotidienne">
+            <Card title={tr('Activité quotidienne', 'Daily activity')}>
               <DailyAreaChart
                 data={data.dailyActivity}
                 series={[
-                  { key: 'events', label: 'Événements', color: CHART.orange },
+                  { key: 'events', label: tr('Événements', 'Events'), color: CHART.orange },
                   { key: 'sessions', label: 'Sessions', color: CHART.red },
                 ]}
               />
             </Card>
-            <Card title="Fréquence des erreurs">
-              <StackedBarChart data={data.errorsByDay} xKey="day" xFormatter={fmtDay} series={[{ key: 'errors', label: 'Erreurs', color: CHART.red }]} />
+            <Card title={tr('Fréquence des erreurs', 'Error frequency')}>
+              <StackedBarChart data={data.errorsByDay} xKey="day" xFormatter={fmtDay} series={[{ key: 'errors', label: tr('Erreurs', 'Errors'), color: CHART.red }]} />
             </Card>
-            <Card title="Sessions les plus actives">
+            <Card title={tr('Sessions les plus actives', 'Most active sessions')}>
               <RankList items={data.topSessions.map((s) => ({ label: s.label, value: s.events }))} onSelect={(i) => navigate(timelineUrl(data.topSessions[i]!.sessionId))} />
             </Card>
-            <Card title="Fichiers les plus modifiés">
-              <RankList items={data.topFiles.map((f) => ({ label: shortPath(f.path, 3), title: f.path, value: f.count, mono: true }))} empty="Aucune activité de fichier sur cette période." />
+            <Card title={tr('Fichiers les plus modifiés', 'Most edited files')}>
+              <RankList items={data.topFiles.map((f) => ({ label: shortPath(f.path, 3), title: f.path, value: f.count, mono: true }))} empty={tr('Aucune activité de fichier sur cette période.', 'No file activity in this period.')} />
             </Card>
-            <Card title="Commandes les plus fréquentes">
-              <RankList items={data.topCommands.map((c) => ({ label: c.command, value: c.count, mono: true }))} empty="Aucune commande sur cette période." />
-              <p className="mt-3 text-[11px] text-muted">Regroupement par programme appelé (et sous-commande pour git, npm, docker…).</p>
+            <Card title={tr('Commandes les plus fréquentes', 'Most frequent commands')}>
+              <RankList items={data.topCommands.map((c) => ({ label: c.command, value: c.count, mono: true }))} empty={tr('Aucune commande sur cette période.', 'No commands in this period.')} />
+              <p className="mt-3 text-[11px] text-muted">{tr('Regroupement par programme appelé (et sous-commande pour git, npm, docker…).', 'Grouped by program (and subcommand for git, npm, docker…).')}</p>
             </Card>
-            <Card title="Répartition des événements">
+            <Card title={tr('Répartition des événements', 'Event breakdown')}>
               <CategoryDonut data={data.categoryBreakdown} />
             </Card>
           </div>
           <p className="mt-4 text-xs text-muted">
-            Les coûts et les jetons ne sont pas estimés. Les durées reposent uniquement sur les horodatages présents dans les historiques.
+            {tr('Les coûts et les jetons ne sont pas estimés. Les durées reposent uniquement sur les horodatages présents dans les historiques.', 'Costs and tokens are never estimated. Durations rely only on timestamps found in the histories.')}
           </p>
         </div>
       )}
