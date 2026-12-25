@@ -18,6 +18,22 @@ describe('stockage SQLite', () => {
     expect(store.overview().sessions).toBe(0);
   });
 
+  it('exporte toutes les commandes, au-delà de 500', () => {
+    const lines = Array.from({ length: 620 }, (_, i) =>
+      JSON.stringify({
+        type: 'assistant',
+        sessionId: 'longue',
+        uuid: `u${i}`,
+        timestamp: new Date(Date.UTC(2026, 0, 1, 0, 0, i)).toISOString(),
+        message: { id: `m${i}`, role: 'assistant', content: [{ type: 'tool_use', id: `t${i}`, name: 'Bash', input: { command: `echo ${i}` } }] },
+      }),
+    );
+    store.importText({ fileName: 'longue.jsonl', text: lines.join('\n'), source: 'upload' });
+    const commands = sessionBundle(store, 'claude-code:longue')!.commands.map((c) => c.command);
+    expect(new Set(commands).size).toBe(620);
+    expect(store.listCommands({ limit: 9999 }).items).toHaveLength(500); // l'API reste paginée
+  });
+
   it('importe une session dans une transaction', () => {
     const r = store.importText({ fileName: 'a.jsonl', text: sample, source: 'upload' });
     expect(r.status).toBe('partial'); // une ligne invalide

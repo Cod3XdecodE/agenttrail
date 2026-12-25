@@ -3,6 +3,16 @@
 Toutes les évolutions notables d'AgentTrail sont consignées ici.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage [SemVer](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Sécurité
+
+- La base SQLite, qui contient les historiques non masqués, est réservée à l'utilisateur courant (droits `600`, dossier créé en `700`). Les bases existantes sont corrigées au démarrage. Sans effet sous Windows.
+
+### Corrigé
+
+- Les exports contiennent toutes les commandes d'une session : la liste s'arrêtait à 500 sans avertissement.
+
 ## [0.4.1] — 2026-12-25
 
 ### Sécurité

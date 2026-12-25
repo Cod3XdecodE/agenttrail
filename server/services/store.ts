@@ -571,7 +571,8 @@ export class Store {
 
   // ───────────────────────── Commandes ─────────────────────────
 
-  listCommands(opts: { q?: string; sessionId?: string; status?: 'success' | 'error' | 'unknown'; limit?: number; offset?: number } = {}): {
+  /** 100 commandes par défaut, 500 au plus par page ; `limit: null` les renvoie toutes (exports). */
+  listCommands(opts: { q?: string; sessionId?: string; status?: 'success' | 'error' | 'unknown'; limit?: number | null; offset?: number } = {}): {
     total: number;
     items: CommandRecord[];
   } {
@@ -602,7 +603,7 @@ export class Store {
         `select c.*, s.title as session_title from commands c join sessions s on s.id = c.session_id ${w}
          order by c.timestamp desc limit ? offset ?`,
       )
-      .all(...params, Math.min(opts.limit ?? 100, 500), opts.offset ?? 0) as Row[];
+      .all(...params, opts.limit === null ? -1 : Math.min(opts.limit ?? 100, 500), opts.offset ?? 0) as Row[];
     return {
       total,
       items: rows.map((r) => ({
