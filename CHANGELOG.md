@@ -3,6 +3,13 @@
 Toutes les évolutions notables d'AgentTrail sont consignées ici.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage [SemVer](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Sécurité
+
+- **Masquage des secrets à l'export** : plusieurs formes courantes restaient visibles, y compris dans l'aperçu. Sont désormais masqués les noms préfixés (`DB_PASSWORD`, `POSTGRES_PASSWORD`, `PGPASSWORD`), les champs JSON (`"password": "…"`, `"api_key": "…"`, même échappés), les valeurs contenant des espaces, les arguments de commande (`mysql -p…`, `sshpass -p`, `curl -u`, `--password …`), les champs sensibles des paramètres d'outils et les tokens Hugging Face. Dans une URL comme `postgres://admin:admin@…`, le mot de passe est masqué au lieu de l'identifiant. Les exports déjà partagés sont à revérifier.
+- Le masquage ne ralentit plus fortement sur les très longues lignes (plus de 30 s pour certaines lignes de 200 000 caractères, moins d’une seconde désormais).
+
 ## [0.4.0] — 2026-12-19
 
 ### Ajouté
