@@ -11,7 +11,7 @@ import { compareSessions } from './services/compare.js';
 import { FolderWatcher } from './services/watcher.js';
 import type { DiscoveryResult, HealthInfo } from '../shared/types.js';
 
-export const APP_VERSION = '0.4.0';
+export const APP_VERSION = '0.4.1';
 
 class HttpError extends Error {
   constructor(
