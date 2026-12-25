@@ -1,9 +1,32 @@
 {
-  "name": "agenttrail",
+  "name": "agenttrail-local",
   "version": "0.4.1",
-  "description": "Visualisez, analysez et comprenez les sessions de vos agents de programmation IA. Local, open source et respectueux de votre confidentialité.",
+  "description": "See everything your AI coding agents did. Local dashboard for Claude Code, Codex CLI and Aider sessions. No telemetry.",
   "license": "MIT",
-  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Cod3XdecodE/agenttrail.git"
+  },
+  "homepage": "https://github.com/Cod3XdecodE/agenttrail#readme",
+  "bugs": "https://github.com/Cod3XdecodE/agenttrail/issues",
+  "keywords": [
+    "claude-code",
+    "codex",
+    "aider",
+    "ai-agents",
+    "developer-tools",
+    "local-first",
+    "observability"
+  ],
+  "bin": {
+    "agenttrail-local": "dist/server/server/index.js"
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.map",
+    "drizzle",
+    "README.fr.md"
+  ],
   "type": "module",
   "engines": {
     "node": ">=20.19"
@@ -22,17 +45,13 @@
     "test:e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
     "test:python": "python3 -m unittest discover -s tests/python -v",
-    "test:all": "npm run typecheck && npm test && npm run build && npm run test:python && npm run test:e2e"
+    "test:all": "npm run typecheck && npm test && npm run build && npm run test:python && npm run test:e2e",
+    "prepack": "npm run build"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4",
     "express": "^5.3.0",
-    "framer-motion": "^15.0.3",
-    "lucide-react": "^1.94.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "recharts": "^3.11.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -50,7 +69,12 @@
     "@vitejs/plugin-react": "^6.3.1",
     "concurrently": "^10.1.0",
     "drizzle-kit": "^0.31.11",
+    "framer-motion": "^15.0.3",
     "jsdom": "^31.3.0",
+    "lucide-react": "^1.94.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "recharts": "^3.11.3",
     "supertest": "^7.3.2",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",

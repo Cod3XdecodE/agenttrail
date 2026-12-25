@@ -286,7 +286,7 @@ export function createApp(store: Store, options: { clientDir?: string; watcher?:
   const clientDir = options.clientDir;
   if (clientDir && existsSync(path.join(clientDir, 'index.html'))) {
     app.use(express.static(clientDir, { index: false, maxAge: '1h' }));
-    app.get(/.*/, (_req, res) => res.sendFile(path.join(clientDir, 'index.html')));
+    app.get(/.*/, (_req, res) => res.sendFile('index.html', { root: clientDir }));
   }
 
   // ── Gestion des erreurs
